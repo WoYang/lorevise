@@ -4,7 +4,7 @@
 
 **Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
 
-0.7.6 · 源码预览版 · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入、迁移与退出指南](docs/quickstart.zh-CN.md)
+0.7.6 · 源码预览版 · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入、迁移与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -50,6 +50,16 @@ Windows PowerShell 可将前两行替换为 `py -3.12 -m venv .venv` 和 `.\.ven
 | Agent 应该检查什么？ | 先独立分析代码，获准后用 `review --agent --json` 生成[精简清单](skills/lorevise-review/SKILL.md)（schema 2）。查看 `deferred`，按需加 `--full` 获取完整检查项（schema 1）。 |
 | 如何核对[跨端行为](examples/trails/decisions/03-format.md)？ | 先 `capture`，运行项目自己的测试，再 `ingest`。查询必须显式指定 `--revision` 才读取用例结果。详见[接入指南](docs/quickstart.zh-CN.md)。 |
 
+### 团队审计（可选预览）
+
+**提交后去哪里看？** 打开 Actions → Checks → Summary，先核对实际测试的提交，再看新增失败、持续失败、复验通过和再次出现。下载 `decision-board-…`，在原有七个视图里追溯具体决策。首次采样、历史缺失和复验通过分别展示。研发不必安装 Lorevise，也不依赖 AI。PR 只提供预览，不写入主分支历史或发布站点。[接入与验收](docs/continuous-verification.md) · [单目标 CI 模板](examples/github-actions/ci.yml)。
+
+**问题修好了，还是验证项被删了？** 在可信 Git 工作区执行 `lorevise audit --since HEAD --strict`，检查已采纳决策是否丢失用例、行为约束或目标，旧记录也适用。完成捕获、测试、导入后，可追加 `--revision BUILD --previous prior.json` 对照上次审计。复核意见、临时例外和规则检查都不改变测试结果。看板中打开「实现与验证」「演进记录」或「跨端一致性」的目标单元格即可追溯验证历史。[操作示例与验收清单](docs/verification.md)。
+
+运行 `lorevise audit`，按负责人查看待评审提案、复审请求和证据问题。在可信 Git 工作区试用 `lorevise audit -c examples/trails/lorevise.yml --since HEAD --rules rules.yml`。源码改动只提醒复核；违反文本规则和规则未覆盖任何受 Git 跟踪的文件是两种独立错误。**规则检查干净不代表测试通过。**
+
+`lorevise transition TRAIL-05 reject --reason "保留现有图例" -c examples/trails/lorevise.yml` 只输出变更补丁，不会改写或批准决策。审核步骤、匹配范围和可选的定期 CI 审计见[命令参考](docs/reference.md)。
+
 ## 打开看板
 
 用桌面浏览器打开 `examples/trails/.lorevise/board.html`，建议窗口宽度至少为 720 CSS 像素。**从一条决策开始，不必逐个浏览七个入口。** 切换界面语言不会翻译原文。改动后在原命令末尾添加 `--force` 重新生成快照。
@@ -78,19 +88,27 @@ lorevise check -c examples/trails/lorevise.yml
 2. 在**影响分析**中选 `TRAIL-02`，沿虚线回看被取代的 `TRAIL-01`，沿实线查看依赖它的 `TRAIL-03`。连线只表示声明关系，不推断代码调用。
 3. 在**避坑依据**中切换备选方案与决策，阅读反例和重评条件。再到**演进时间线**对照新旧记录。原文解释意图，并不代表重新跑过测试。
 
-**决策健康度**显示一条受影响的决策 `TRAIL-06`，包含两项刻意保留的 `no-tests` 告警。点选任一项可查看对应目标和核查建议。根目录索引的是 [Lorevise 自己的决策](docs/decisions)，可以直接用严格模式检查。
+**决策健康度**默认显示两条决策、三项任务。选「提醒」可看到 `TRAIL-06` 刻意保留的两项 `no-tests`，选「跟进」可看到 `TRAIL-05` 待评审提案。在「筛选」里选择任务负责人，点选任务查看下一步建议。根目录索引的是 [Lorevise 自己的决策](docs/decisions)，可以直接用严格模式检查。
+
+在可信 Git 仓库中，用[示例规则](examples/trails/rules.yml)另行导出一份快照：
+
+```sh
+lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD --lang zh-CN -o trails-audit.html
+```
+
+打开「架构约束 → 有规则」，选中 `TRAIL-02`，查看每条规则检查的目标和文件数。点击「未见违规」查看目标依据；若出现「规则违规」或「零匹配」，点击该行即可跳到「决策健康度」的对应任务。去掉 `--rules` 和 `--since` 就不需要 Git。CI 门禁应使用 `audit` 的退出码，不能用 HTML 导出成功代替审计通过。
 
 ## 七个视图分别解决什么问题
 
 | 视图 | 评审时要回答的问题 |
 | --- | --- |
-| 架构约束 | 哪些已采纳的意图风险高、需要优先核对？哪些仍缺少依据？ |
+| 架构约束 | 哪些已采纳的决策需要复核？对应规则实际检查了哪些目标、多少文件？ |
 | 决策目录 | 原始记录在哪里？谁负责，适用范围是什么？ |
 | 演进时间线 | 记忆中的旧规则被哪条决策取代？ |
 | 避坑依据 | 原方案为什么行不通？什么条件下值得重试？ |
 | 跨端一致性 | 哪些端有实现位置、测试链接或报告？哪些仍然未知？ |
 | 影响分析 | 哪些依赖决策和替代提案需要一起复核？ |
-| 决策健康度 | 哪些路径断了、报告失效或验证缺失？ |
+| 决策健康度 | 谁需要跟进提案、源码变更、证据缺口或规则异常？下一步查什么？ |
 
 ## 接入一个新项目
 

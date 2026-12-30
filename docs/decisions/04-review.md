@@ -1,6 +1,7 @@
 ---
 id: DK-04
 status: accepted
+level: L3
 area: Reading
 date: 2026-12-28
 owner: Board maintainers
@@ -11,7 +12,11 @@ targets:
     state: located
     sources: [src/lorevise/assets/views.js, src/lorevise/assets/views.css, src/lorevise/assets/board.js]
     tests: [tools/browser_smoke.py]
-    cases: [check_reviews, check_filters, check_edge_cases]
+invariants:
+  - id: scoped-reading
+    description: Keep the current decision and filter scope visible while changing views.
+    tests:
+      board: [check_reviews, check_filters, check_edge_cases]
 ---
 # Use different reading layouts over one offline snapshot
 

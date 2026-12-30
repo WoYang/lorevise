@@ -1,0 +1,88 @@
+name: Decision checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: decisions-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      REVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      REVIEW_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      JUNIT_TARGET: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an explicitly reviewed adapter commit
+        env:
+          REVISION: ${{ vars.LOREVISE_REVISION }}
+          REPOSITORY: ${{ vars.LOREVISE_REPOSITORY }}
+        run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ && -n "$REPOSITORY" ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ vars.LOREVISE_REPOSITORY }}
+          ref: ${{ vars.LOREVISE_REVISION }}
+          path: adapter
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Read the previous default-branch snapshot
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I ../adapter/tools/ci_history.py
+      - name: Install tools and test dependencies
+        if: ${{ !cancelled() && steps.history.outcome != 'skipped' }}
+        id: install
+        run: python -m pip install ../adapter pytest
+      - name: Capture the tested inputs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: capture
+        run: lorevise capture "$JUNIT_TARGET" --revision "$GITHUB_SHA" --environment "${RUNNER_OS}-python-3.12"
+      - name: Run the project's tests and write JUnit XML
+        if: ${{ !cancelled() && steps.capture.outcome != 'skipped' }}
+        id: unit
+        run: python -m pytest -q --junitxml=.lorevise/core.xml
+      - name: Ingest, review, audit and render the same observations
+        if: always() && steps.capture.outcome != 'skipped'
+        env:
+          PYTHONPATH: ${{ github.workspace }}/adapter
+          CAPTURE_RESULT: ${{ steps.capture.outcome }}
+          UNIT_RESULT: ${{ steps.unit.outcome }}
+        run: python -P -m tools.ci_review
+      - name: Retain the compact observation window even if tests failed
+        if: always() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lorevise-history-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/window.json
+          retention-days: 90
+          if-no-files-found: error
+      - name: Upload access-controlled reports and preview
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: decision-review-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/decision-reports/*.json
+            ${{ runner.temp }}/decision-board/index.html
+          retention-days: 14
+          if-no-files-found: error

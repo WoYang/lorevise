@@ -490,6 +490,14 @@ kbd {
   color: var(--body);
   gap: 8px;
 }
+#offline[data-status] {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+#offline:is([data-status="failed"], [data-status="incomplete"]) {
+  color: var(--red);
+  font-weight: 650;
+}
 .dot {
   background: #24936e;
   box-shadow: 0 0 0 3px var(--mint);
@@ -1705,7 +1713,8 @@ dialog::backdrop {
   }
 }
 @media screen and (max-width: 960px) {
-  #offline {
+  #offline,
+  #offline .baseline {
     display: none;
   }
   .heading-text {

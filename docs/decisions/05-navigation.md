@@ -1,6 +1,7 @@
 ---
 id: DK-05
 status: accepted
+level: L3
 area: Reading
 date: 2026-12-29
 owner: Board maintainers
@@ -11,7 +12,11 @@ targets:
     state: located
     sources: [src/lorevise/assets/board.html, src/lorevise/assets/board.css, src/lorevise/assets/board.js, src/lorevise/assets/views.css]
     tests: [tools/browser_smoke.py]
-    cases: [check_dock, check_layout]
+invariants:
+  - id: selection
+    description: View selection must work without hover or animation.
+    tests:
+      board: [check_dock, check_layout]
 ---
 # Keep view selection independent of hover and motion
 

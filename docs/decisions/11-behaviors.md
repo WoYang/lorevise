@@ -1,6 +1,8 @@
 ---
 id: DK-11
 status: accepted
+level: L3
+owner: Core maintainers
 area: Evidence
 risk: high
 depends_on: [DK-10]
@@ -26,3 +28,6 @@ Bind each invariant to exact case IDs for each applicable target. Surface uncove
 
 ## Alternatives
 A single worst-case status for the whole target hides different combinations of passing and failing behaviors. Requiring a bespoke assertion language duplicates the project's test framework.
+
+## Revisit when
+Teams need to compare behavior across different target sets or case identifiers.

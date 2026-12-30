@@ -12,8 +12,9 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect, sync_playwright
 
+from lorevise.audit import audit
 from lorevise.catalog import Catalog
-from lorevise.cli import board
+from lorevise.cli import board, render_board
 from lorevise.model import Decision, Finding, Link, Observation, Record
 from lorevise.parse import parse_note, under
 from lorevise.proposal import draft
@@ -471,6 +472,8 @@ def check_reviews(page: Page) -> None:
     page.emulate_media(color_scheme="dark")
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     navigate(page, 0)
+    expect(page.locator("#intro")).to_contain_text("Rules not run")
+    expect(page.locator('[data-scope="rules"]')).to_have_count(0)
     page.locator('[data-scope="risk"]').click()
     expect(page.locator(".result")).to_have_count(2)
     page.locator('[data-scope="issues"]').click()
@@ -508,8 +511,9 @@ def check_reviews(page: Page) -> None:
     expect(page.locator("#proof")).not_to_be_visible()
 
     navigate(page, 6)
-    expect(page.locator(".diagnostic-count")).to_contain_text("2")
-    expect(page.locator("#count")).to_have_text("1")
+    expect(page.locator(".diagnostic-count")).to_contain_text("3")
+    expect(page.locator("#count")).to_have_text("2")
+    expect(page.locator("#detailId")).to_have_text("TRAIL-06")
     page.locator(".review-queue button").last.click()
     expect(page.locator(".review-step")).to_contain_text("kiosk · no-tests")
     page.locator("#language").click()
@@ -517,6 +521,15 @@ def check_reviews(page: Page) -> None:
     page.locator("#language").click()
     page.locator(".review-step .inspect").click()
     expect(page.locator("#target-kiosk")).to_be_focused()
+    page.locator('[data-scope="info"]').click()
+    expect(page.locator(".result")).to_have_count(1)
+    expect(page.locator(".review-step")).to_contain_text("open-proposal")
+    page.locator(".review-step .inspect").click()
+    expect(page.locator("#tab-overview")).to_have_attribute("aria-selected", "true")
+    page.locator(".result").click()
+    expect(page.locator(".review-step")).to_contain_text("open-proposal")
+    page.locator('[data-scope="all"]').click()
+    page.locator(".result").first.click()
 
     navigate(page, 5)
     page.locator(".result", has_text="TRAIL-02").click()
@@ -622,6 +635,13 @@ def check_lifecycle(page: Page, folder: Path) -> None:
     expect(page.locator('#lens option[value="0"]')).to_be_disabled()
     navigate(page, 0)
     expect(page.locator("#query")).to_have_value("no matches")
+    navigate(page, 6)
+    page.locator('[data-scope="info"]').click()
+    page.locator(".result", has_text="Q1").click()
+    expect(page.locator(".review-step")).to_contain_text("open-reassessment")
+    expect(page.locator(".review-step")).to_contain_text("未分配")
+    page.locator(".review-step .inspect").click()
+    expect(page.locator("#detailId")).to_have_text("D1")
     for key, status in [("Q1", "archived"), ("D2", "accepted")]:
         path = notes / f"{key}.md"
         path.write_text(path.read_text().replace("status: proposed", f"status: {status}"))
@@ -649,6 +669,151 @@ def check_adr(page: Page, folder: Path) -> None:
     page.locator("#tab-evidence").click()
     expect(detail).to_contain_text("仅关联测试")
     expect(detail).not_to_contain_text("报告称通过")
+
+
+def check_audit(page: Page, folder: Path) -> None:
+    root = shutil.copytree(
+        ROOT / "examples/trails",
+        folder / "audit",
+        ignore=shutil.ignore_patterns(".lorevise", ".decisionkit"),
+    )
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "--", "guide/route.py", "kiosk/route.mjs"], cwd=root, check=True)
+    with (root / "rules.yml").open("a", encoding="utf-8") as policy:
+        policy.write("""
+  - id: reject-sum
+    decision: TRAIL-02
+    target: guide
+    files: route.py
+    forbid: 'sum(legs)'
+  - id: old-path
+    decision: TRAIL-02
+    target: kiosk
+    files: removed/*.mjs
+    require: round
+  - id: not-accepted
+    decision: TRAIL-05
+    target: guide
+    files: route.py
+    require: legend
+""")
+    sample = folder / "audit.html"
+    notes = Catalog.load(root / "lorevise.yml")
+    sample.write_text(board(notes, "zh-CN", root=root, rules="rules.yml"), encoding="utf-8")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(sample.as_uri())
+    expect(page.locator("#nav button")).to_have_count(7)
+    page.locator('[data-scope="rules"]').click()
+    expect(page.locator(".result")).to_have_count(1)
+    expect(page.locator("#detailId")).to_have_text("TRAIL-02")
+    expect(page.locator(".rule-result")).to_have_count(4)
+    expect(page.locator('[data-rule="guide-sum"]')).to_contain_text("未见违规")
+    expect(page.locator('[data-rule="old-path"]')).to_contain_text("0 个文件")
+    page.locator('[data-rule="kiosk-no-leg-rounding"]').click()
+    expect(page.locator("#target-kiosk")).to_be_focused()
+    expect(page.locator("#target-kiosk")).to_contain_text("仅关联测试")
+    page.locator("#tab-overview").click()
+    page.locator('[data-rule="reject-sum"]').press("Enter")
+    expect(page.locator("h1")).to_have_text("决策健康度")
+    task = page.locator(".review-step")
+    expect(page.locator('.finding[aria-pressed="true"]')).to_be_focused()
+    expect(task).to_contain_text("reject-sum · rule-violation")
+    expect(task).to_contain_text("route.py:4")
+    expect(task).to_contain_text("Route planning")
+    expect(task).to_contain_text("1 个文件")
+    page.locator("#reviewFinding").click()
+    expect(page.locator('#draft [name="reason"]')).to_have_value(
+        "TRAIL-02 · guide · reject-sum · rule-violation — "
+    )
+    page.keyboard.press("Escape")
+    for scope, count in (("all", 6), ("error", 2), ("warning", 3), ("info", 1)):
+        expect(page.locator(f'[data-scope="{scope}"] span')).to_have_text(str(count))
+    page.locator('[data-scope="error"]').click()
+    expect(page.locator(".result")).to_have_count(1)
+    expect(page.locator(".review-queue button")).to_have_count(2)
+    navigate(page, 0)
+    page.locator('[data-rule="old-path"]').click()
+    expect(task).to_contain_text("零匹配")
+    expect(task).to_contain_text("removed/*.mjs")
+    page.locator("#query").fill("零匹配")
+    page.locator("#language").click()
+    expect(page.locator("#query")).to_have_value("零匹配")
+    expect(page.locator(".result")).to_have_count(1)
+    expect(task).to_contain_text("old-path · unmatched-rule")
+    expect(task).to_contain_text("0 files")
+    page.locator("#query").clear()
+    page.locator('[data-scope="all"]').click()
+    page.locator("#filters").click()
+    page.locator("#owner").select_option("Guide editors")
+    page.locator("#apply").click()
+    expect(page.locator(".result")).to_have_count(1)
+    expect(page.locator(".diagnostic-count span")).to_have_text("2")
+    expect(task).to_contain_text("not-accepted · inactive-rule")
+    expect(task).not_to_contain_text("0 files")
+    navigate(page, 0)
+    expect(page.locator('[data-rule="old-path"]')).to_be_disabled()
+    navigate(page, 6)
+    page.locator(".filter-chip").click()
+    expect(page.locator("#count")).to_have_text("3")
+    page.locator("#query").fill("reject-sum")
+    expect(page.locator(".result")).to_have_count(1)
+    for index in (0, 6):
+        navigate(page, index)
+        for width in (720, 1280):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.locator("#reading").evaluate(
+                "node => node.scrollWidth <= node.clientWidth + 1"
+            )
+            assert page.locator("#scopes").evaluate(
+                "node => node.scrollWidth <= node.clientWidth + 1"
+            )
+
+
+def check_verification(page: Page, folder: Path) -> None:
+    root = folder / "audit"
+    catalog = Catalog.load(root / "lorevise.yml", revision="before")
+    history = audit(root, catalog, "before", None, "rules.yml")
+    (root / "before.json").write_text(json.dumps(history))
+    source = root / "guide/route.py"
+    source.write_text(source.read_text().replace("sum(legs)", "sum(list(legs))"))
+    catalog = Catalog.load(root / "lorevise.yml", revision="after")
+    html = board(
+        catalog, "zh-CN", revision="after", root=root, rules="rules.yml", previous=["before.json"]
+    )
+    sample = folder / "retest.html"
+    sample.write_text(html, encoding="utf-8")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(sample.as_uri())
+    page.locator('[data-scope="rules"]').click()
+    page.locator("#tab-evolution").click()
+    row = page.locator("#detail .verification-log details", has_text="reject-sum")
+    expect(row.locator("summary")).to_contain_text("复验通过")
+    row.locator("summary").press("Enter")
+    expect(row.locator(".sample").first).to_contain_text("规则违规")
+    expect(row.locator(".sample").last).to_contain_text("未见违规")
+    page.locator("#language").click()
+    expect(row.locator("summary")).to_contain_text("Revalidated")
+    navigate(page, 4)
+    page.locator('tbody tr:has-text("TRAIL-02") [data-target="guide"]').click()
+    expect(page.locator("#proof .verification-log")).to_contain_text("reject-sum")
+    expect(page.locator("#proof .verification-log")).not_to_contain_text("kiosk-no-leg-rounding")
+    for width in (720, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.locator("#proof").evaluate("node => node.scrollWidth <= node.clientWidth + 1")
+    stamp = {"status": "incomplete", "history": "unavailable", "generated": "UTC", "count": 0}
+    report = audit(root, catalog, "after", None, "rules.yml")
+    stamped = folder / "incomplete.html"
+    stamped.write_text(render_board(catalog, "zh-CN", report, ci=stamp), encoding="utf-8")
+    page.goto(stamped.as_uri())
+    expect(page.locator("#offline")).to_contain_text("快照 · after · 验证不完整")
+    expect(page.locator("#offline")).to_contain_text("历史不可用")
+    expect(page.locator("#offline")).to_have_attribute("title", "after · UTC · 历史不可用")
+    page.locator("#language").click()
+    expect(page.locator("#offline")).to_contain_text("Snapshot · after · Incomplete")
+    expect(page.locator("#offline")).to_have_attribute("title", "after · UTC · Unavailable")
+    page.set_viewport_size({"width": 720, "height": 800})
+    expect(page.locator("#offline")).to_be_visible()
+    assert page.locator(".topbar").evaluate("node => node.scrollWidth <= node.clientWidth + 1")
 
 
 def check_edge_cases(page: Page, folder: Path) -> None:
@@ -694,6 +859,9 @@ def check_edge_cases(page: Page, folder: Path) -> None:
     large.write_text(board(Catalog("Large", targets, many), "en"), encoding="utf-8")
     page.set_viewport_size({"width": 1366, "height": 768})
     page.goto(large.as_uri())
+    navigate(page, 6)
+    expect(page.locator(".empty")).to_contain_text("No audit tasks")
+    expect(page.locator("#intro")).to_contain_text("Rules not run")
     navigate(page, 4)
     expect(page.locator("tbody tr")).to_have_count(40)
     expect(page.locator(".matrix-meta").first).not_to_be_visible()
@@ -824,7 +992,7 @@ def check_edge_cases(page: Page, folder: Path) -> None:
 def check_layout(page: Page, width: int, height: int, chinese: bool) -> None:
     page.set_viewport_size({"width": width, "height": height})
     passed = "报告称通过" if chinese else "Reported passed"
-    for index, count in enumerate((3, 6, 6, 3, 6, 6, 1)):
+    for index, count in enumerate((3, 6, 6, 3, 6, 6, 2)):
         navigate(page, index)
         expect(page.locator("#count")).to_have_text(str(count))
         check_dock_fit(page)
@@ -939,6 +1107,10 @@ def check(executable: str | None, screenshot: bool, results: dict[str, str]) -> 
             check_lifecycle(page, Path(work))
         with case(results, "check_adr"):
             check_adr(page, Path(work))
+        with case(results, "check_audit"):
+            check_audit(page, Path(work))
+        with case(results, "check_verification"):
+            check_verification(page, Path(work))
         with case(results, "check_edge_cases"):
             check_edge_cases(page, Path(work))
         page.goto((ROOT / "docs/adoption.zh-CN.html").as_uri())
