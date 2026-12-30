@@ -247,17 +247,26 @@ def test_release_requires_success_from_every_job(tmp_path, monkeypatch):
     step = gate["steps"][0]
     assert step["shell"] == "python"
     monkeypatch.setenv("GITHUB_SHA", REVISION)
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     assert step["env"]["SUITE"] == "${{ needs.macos.outputs.suite }}"
     monkeypatch.setenv("SUITE", "success")
     for name in gate["needs"]:
         assert step["env"][name.upper()] == "${{ needs." + name + ".result }}"
         monkeypatch.setenv(name.upper(), "success")
-    for name in gate["needs"]:
-        for outcome in ("failure", "cancelled", "skipped", "", "success"):
-            monkeypatch.setenv(name.upper(), outcome)
+    for name in [*gate["needs"], "suite"]:
+        for outcome in ("failure", "cancelled", "skipped", "", None, "success"):
+            summary.unlink(missing_ok=True)
+            if outcome is None:
+                monkeypatch.delenv(name.upper(), raising=False)
+            else:
+                monkeypatch.setenv(name.upper(), outcome)
             process = subprocess.run([sys.executable, "-c", step["run"]], check=False)
             assert process.returncode == int(outcome != "success")
+            report = summary.read_text(encoding="utf-8")
+            assert REVISION in report
+            if not outcome:
+                assert "incomplete" in report
 
 
 @pytest.mark.parametrize(
