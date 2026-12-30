@@ -600,7 +600,8 @@ def check_lifecycle(page: Page, folder: Path) -> None:
             page.keyboard.press("Escape")
             page.locator("#proof .inspect").click()
             page.locator("#copyAgent").click()
-            page.keyboard.press("ArrowDown")
+            page.locator("#previewCopy").press("ArrowDown")
+            expect(page.locator("#referenceMode")).to_have_value("agent")
             payload = page.locator("#previewText").input_value()
             assert json.loads(payload)["requested_evidence_revision"] == "before"
             assert "Unindexed text" not in payload and "Check miles" not in payload
