@@ -4,6 +4,11 @@ const get = (id) => document.getElementById(id);
 const data = JSON.parse(get("dataset").textContent);
 const records = data.records;
 const byId = new Map(records.map((record) => [record.decision.id, record]));
+const tasksByDecision = auditGroups(data.audit.tasks);
+const checksByDecision = auditGroups(data.audit.checks);
+const missingRecords = data.audit.tasks.filter((task) => !byId.has(task.decision));
+const rulesByDecision = auditGroups(data.audit.rules);
+const rulesById = new Map(data.audit.rules.map((rule) => [rule.id, rule]));
 const reverse = new Map();
 const reviewRequests = new Map();
 for (const { decision } of records) {
@@ -22,8 +27,8 @@ const pages = [
   [
     "Architecture constraints",
     "架构约束",
-    "Accepted decisions only. Check the current code before assuming a rule is implemented.",
-    "只展示已采纳的设计意图。先独立核对代码，再判断实现是否符合要求。",
+    "Accepted decisions only. Text checks are not test results.",
+    "仅展示已采纳的决策。文本规则检查不等于测试通过。",
     "M3 8h18M3 20h18M5 11v6m7-6v6m7-6v6M3 8l9-5 9 5",
   ],
   [
@@ -64,8 +69,8 @@ const pages = [
   [
     "Decision health",
     "决策健康度",
-    "Broken links, stale bindings and gaps. No tests are run by this board.",
-    "列出断链、证据失效和记录缺口。看板本身不运行测试。",
+    "Audit tasks grouped by decision. Filter by owner or select a severity.",
+    "按决策汇总审计任务，可筛选负责人和严重程度。",
     "M2 12h5l3-8 4 16 3-8h5",
   ],
 ];
@@ -114,6 +119,42 @@ const labels = new Map(
     "unreliable-dependency": "关联依据待复核",
     error: "错误",
     warning: "提醒",
+    info: "跟进",
+    unassigned: "未分配",
+    clean: "未见违规",
+    violated: "规则违规",
+    unmatched: "零匹配",
+    inactive: "未执行",
+    "rule-violation": "违反规则",
+    "unmatched-rule": "规则未匹配文件",
+    "inactive-rule": "决策未生效，规则已跳过",
+    "open-proposal": "待评审提案",
+    "open-reassessment": "待处理复核请求",
+    "source-changed": "关联源码已变更",
+    "scope-reduced": "验证范围变更",
+    "contract-changed": "验证契约已变更",
+    "exception-expired": "例外已到期",
+    "not-checked": "本次未检查",
+    open: "待处理",
+    fixed: "已修复，待复验",
+    acknowledged: "已确认",
+    exception: "临时例外",
+    expired: "例外已到期",
+    revalidated: "复验通过",
+    reopened: "再次出现",
+    "first-failure": "首次观测到失败",
+    "new-failure": "新增失败",
+    persistent: "持续失败",
+    completed: "验证完成",
+    incomplete: "验证不完整",
+    "cold-start": "首次采样",
+    unavailable: "历史不可用",
+    "not-compared": "未比较历史",
+    withdrawn: "验证项缺失",
+    changed: "需复核契约",
+    case: "用例",
+    rule: "规则",
+    manual: "人工报告",
     context: "背景",
     decision: "决策",
     alternatives: "备选方案",
@@ -122,8 +163,8 @@ const labels = new Map(
     "revisit when": "重评条件",
   }),
 );
-function label(key) {
-  if (chinese && labels.has(key)) return labels.get(key);
+function label(key, localized = chinese) {
+  if (localized && labels.has(key)) return labels.get(key);
   if (key === "linked") return "Tests linked";
   if (key === "no-tests") return "No tests linked";
   return key.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase());
@@ -256,8 +297,24 @@ const searchable = new Map(
       .toLowerCase(),
   ]),
 );
-function matches(record, terms) {
-  return terms.every((term) => searchable.get(record.decision.id).includes(term));
+const auditSearch = new Map();
+for (const record of records) {
+  const fields = [];
+  for (const task of tasksFor(record)) {
+    fields.push(task.owner, task.rule, task.target, task.detail);
+    if (task.owner === "unassigned") fields.push(labels.get(task.owner));
+    for (const key of [task.code, task.severity]) fields.push(key, label(key, false), labels.get(key));
+  }
+  for (const rule of rulesFor(record)) fields.push(rule.id, rule.target, rule.status, labels.get(rule.status));
+  for (const check of checksByDecision.get(record.decision.id) || [])
+    fields.push(check.id, check.name, check.state, labels.get(check.state), check.change, labels.get(check.change));
+  if (fields.length) auditSearch.set(record.decision.id, fields.join(" ").toLowerCase());
+}
+function matches(record, terms, withAudit = false) {
+  const id = record.decision.id;
+  let text = searchable.get(id);
+  if (withAudit && terms.length && auditSearch.has(id)) text += " " + auditSearch.get(id);
+  return terms.every((term) => text.includes(term));
 }
 function words(text) {
   return text.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -272,12 +329,12 @@ const sets = pages.map((_, index) =>
   records.filter((record) => {
     if (index === 0) return record.effective === "accepted";
     if (index === 3) return record.decision.sections.alternatives || record.effective === "rejected";
-    if (index === 6) return record.findings.length;
+    if (index === 6) return tasksFor(record).length;
     return true;
   }),
 );
-const defaults = ["risk", "id", "date", "id", "id", "reach", "risk"];
-const freshFilters = () => ({ area: "", status: "", risk: "", flagged: false });
+const defaults = ["risk", "id", "date", "id", "id", "reach", "severity"];
+const freshFilters = () => ({ area: "", status: "", risk: "", owner: "", flagged: false });
 const views = pages.map((_, index) => ({
   filters: freshFilters(),
   query: "",
@@ -318,6 +375,15 @@ function openFilters() {
   const filters = state().filters;
   const statuses = [...new Set(sets[view].map((record) => record.effective))].sort();
   get("statusField").hidden = view === 0;
+  get("ownerField").hidden = view !== 6;
+  if (view === 6) {
+    const owners = [...new Set(data.audit.tasks.map((task) => task.owner))].sort();
+    setOptions(
+      "owner",
+      [["", tr("All owners", "所有负责人")], ...owners.map((owner) => [owner, ownerName(owner)])],
+      filters.owner,
+    );
+  }
   get("flagged").parentElement.hidden = view === 6;
   get("flagged").checked = filters.flagged;
   setOptions(
@@ -344,8 +410,10 @@ function renderFilters() {
   const chips = [];
   for (const [key, value] of Object.entries(state().filters)) {
     if (!value) continue;
-    const text =
-      key === "flagged" ? tr("With findings", "有待复核项") : key === "area" ? value : label(value);
+    let text = value;
+    if (key === "flagged") text = tr("With findings", "有待复核项");
+    else if (key === "owner") text = ownerName(value);
+    else if (key !== "area") text = label(value);
     const chip = button(
       text,
       () => {
@@ -378,16 +446,19 @@ function renderFilters() {
   for (const entry of get("areaLinks").children)
     entry.setAttribute("aria-pressed", entry.dataset.area === state().filters.area);
 }
-function filterPredicate({ query, filters }) {
+function filterPredicate(destination) {
+  const { query, filters } = destination;
   const terms = words(query);
+  const constraints = destination === views[0];
   return (record) => {
     const note = record.decision;
     return (
       (!filters.area || note.area === filters.area) &&
       (!filters.status || record.effective === filters.status) &&
       (!filters.risk || note.risk === filters.risk) &&
-      (!filters.flagged || record.findings.length) &&
-      matches(record, terms)
+      (!filters.owner || tasksFor(record).some((task) => task.owner === filters.owner)) &&
+      (!filters.flagged || (constraints ? constraintIssues(record) : record.findings.length)) &&
+      matches(record, terms, constraints || destination === views[6])
     );
   };
 }
@@ -399,6 +470,12 @@ function filterItems() {
   if (sort === "reach")
     for (const { decision } of result) reach.set(decision.id, impacts(decision.id).length);
   return result.sort(({ decision: left }, { decision: right }) => {
+    if (sort === "severity") {
+      const rank = { error: 0, warning: 1, info: 2 };
+      const first = rank[tasksByDecision.get(left.id)[0].severity];
+      const second = rank[tasksByDecision.get(right.id)[0].severity];
+      return first - second || priorities.indexOf(left.risk) - priorities.indexOf(right.risk);
+    }
     if (sort === "reach") return reach.get(right.id) - reach.get(left.id);
     if (sort === "risk") return priorities.indexOf(left.risk) - priorities.indexOf(right.risk);
     if (sort === "date") return right.date.localeCompare(left.date);
@@ -406,9 +483,12 @@ function filterItems() {
     return left.id.localeCompare(right.id, undefined, { numeric: true });
   });
 }
+function listTab() {
+  return trail.length || view === 6 || state().scope === "rules" ? initialTab() : tab;
+}
 function listButton(record) {
   const note = record.decision;
-  const control = button("", () => selectRecord(record, trail.length ? initialTab() : tab), "result");
+  const control = button("", () => selectRecord(record, listTab()), "result");
   const header = group("record-line", element("span", "code", note.id));
   const auxiliary = element("span", "record-meta");
   if (view === 0) header.append(pill(note.risk));
@@ -420,9 +500,24 @@ function listButton(record) {
     control.append(element("span", "row-context excerpt", note.sections.decision));
   if (view === 3)
     control.append(element("span", "excerpt", note.sections.alternatives || note.sections.decision));
-  if (view === 6) auxiliary.append(icon("alert", 14), label(record.findings[0].code));
-  else auxiliary.append(element("span", areaColors.get(note.area)), element("span", "", note.area));
-  if (note.reassesses && (view === 1 || view === 2)) {
+  if (view !== 6) auxiliary.append(element("span", areaColors.get(note.area)), element("span", "", note.area));
+  if (view === 6) {
+    const tasks = scopedTasks(record, state().scope);
+    const first = tasks[0];
+    const symbol = first.severity === "info" ? "info" : "alert";
+    control.append(group("task-kind " + first.severity, icon(symbol, 14), label(first.code)));
+    auxiliary.append(
+      element("span", "task-owner", ownerName(first.owner)),
+      element("span", "side-info", taskCount(tasks.length)),
+    );
+  } else if (view === 0 && rulesFor(record).length) {
+    const count = rulesFor(record).length;
+    const issues = constraintIssues(record);
+    const caption = tr(`${count} ${count === 1 ? "rule" : "rules"}`, `${count} 条规则`);
+    const status = element("span", "side-info", caption);
+    if (issues) status.append(element("span", "issue-count", findingsText(issues)));
+    auxiliary.append(status);
+  } else if (note.reassesses && (view === 1 || view === 2)) {
     auxiliary.append(element("span", "side-info", tr("Review · ", "复核 · ") + note.reassesses));
   } else if (view === 5) {
     const count = impacts(note.id).length;
@@ -433,7 +528,7 @@ function listButton(record) {
     auxiliary.append(element("span", "side-info", "← " + note.supersedes.join(", ")));
   } else if (record.findings.length) {
     const alert = element("span", "side-info issue-count", findingsText(record.findings.length));
-    if (view !== 6) alert.prepend(icon("alert", 14));
+    alert.prepend(icon("alert", 14));
     auxiliary.append(alert);
   } else if (view === 1 && note.owner) auxiliary.append(element("span", "side-info", note.owner));
   else if (view !== 2 && note.date) auxiliary.append(element("span", "side-info", dateText(note.date)));
@@ -495,14 +590,14 @@ function targetTable() {
 function emptyList() {
   const filtered =
     state().query || state().scope !== "all" || Object.values(state().filters).some(Boolean);
-  const healthy = view === 6 && records.length && !sets[view].length;
+  const healthy = view === 6 && records.length && !sets[view].length && !missingRecords.length;
   const noTargets = view === 4 && !data.targets.length;
   const title = !records.length
     ? tr("No decisions in this snapshot", "这份快照中没有决策")
     : noTargets
       ? tr("No targets declared", "工作区未声明目标")
       : healthy
-        ? tr("No findings", "没有待复核项")
+        ? tr("No audit tasks", "没有待处理的审计任务")
         : tr("No matching decisions", "没有匹配的决策");
   const hint = healthy
     ? tr("This does not establish runtime behavior.", "没有待复核项不代表运行行为已经验证。")
@@ -578,13 +673,21 @@ function renderList(restore = false) {
   get("proof").hidden = true;
   get("proof").replaceChildren();
   placePreview();
-  if (empty) results.append(emptyList());
+  const removed = view === 6 && missingRecords.length;
+  if (removed) {
+    const missing = group("removed-records", element("strong", "", tr("Outside current records", "当前目录之外的任务")));
+    for (const task of missingRecords)
+      missing.append(element("div", "", `${task.decision} · ${task.owner} · ${label(task.code)} · ${task.detail}`));
+    results.append(missing);
+  }
+  if (empty) {
+    if (!removed) results.append(emptyList());
+  }
   else if (view === 4) {
     results.append(targetTable());
     restoreProof();
     resizeColumns(results.querySelector("table"), "matrix");
   } else {
-    if (view === 6) results.append(diagnosticSummary());
     for (const record of items) results.append(listButton(record));
   }
   active = items.find((record) => record.decision.id === state().selected) || items[0];
@@ -748,7 +851,7 @@ function appendRelations(panel, groups) {
 }
 function evidence() {
   const panel = get("detail");
-  if (view === 6 && active.findings.length) panel.append(diagnosticQueue(active));
+  if (view === 6 && scopedTasks(active, state().scope).length) panel.append(diagnosticQueue(active));
   else if (active.findings.length) {
     panel.append(element("h3", "", findingsText(active.findings.length)));
     const issues = element("div", "issues");
@@ -888,7 +991,10 @@ function overview() {
   }
   const layout = group("note-layout");
   const body = group("note-text");
-  appendSections(body, note, ["decision", "revisit when"]);
+  appendSections(body, note, ["decision"]);
+  if (view === 0 && active.effective === "accepted" && data.audit.rules.length)
+    body.append(ruleResults(active));
+  appendSections(body, note, ["revisit when"]);
   if (!note.sections.decision)
     body.prepend(element("p", "muted", tr("Decision text not recorded.", "未记录决策正文。")));
   if (note.invariants?.length) {
@@ -923,6 +1029,8 @@ function switchTab(key, focus = false) {
   else if (tab === "evolution") evolution();
   else overview();
   const detail = get("detail");
+  if (tab === "evidence" || tab === "evolution" || (view === 5 && tab === "relations"))
+    appendChecks(detail, active);
   resizeColumns(detail.querySelector(".note-layout"), "notes");
   resizeColumns(detail.querySelector(".version-pair"), "versions");
   resizeColumns(detail.querySelector(".target-grid"), "evidence");
@@ -954,11 +1062,12 @@ function renderReader() {
   }
   const controls = get("tabs");
   controls.replaceChildren();
+  const issueCount = view === 6 ? scopedTasks(active, state().scope).length : active.findings.length;
   const relationsCount = new Set(relationGroups(active).flatMap(([, ids]) => ids)).size;
   for (const [key, title, count] of [
     ["overview", tr("Overview", "决策概览"), 0],
     ["rationale", tr("Rationale", "决策依据"), 0],
-    ["evidence", tr("Implementation & tests", "实现与验证"), active.findings.length],
+    ["evidence", tr("Implementation & tests", "实现与验证"), issueCount],
     ["relations", tr("Relations", "关联决策"), relationsCount],
     ["evolution", tr("Evolution", "演进记录"), 0],
   ]) {
@@ -1027,7 +1136,7 @@ function selectRecord(record, preferredTab = initialTab()) {
 function step(offset) {
   const index = items.indexOf(active);
   if (index < 0 || !items[index + offset]) return;
-  selectRecord(items[index + offset], tab);
+  selectRecord(items[index + offset], listTab());
   scrollToSelection();
 }
 function setExpanded(value) {
@@ -1065,6 +1174,15 @@ function showView(index, reset = false) {
   get("newDecision").hidden = view !== 1;
   get("newDecision").textContent = tr("+ New proposal", "+ 新建决策");
   get("intro").textContent = pages[view][chinese ? 3 : 2];
+  if (!data.audit.rules.length && (view === 0 || view === 6)) {
+    if (view === 0) get("intro").textContent = tr("Accepted decisions only.", "仅展示已采纳的决策。");
+    get("intro").textContent += tr(" Rules not run · export with --rules PATH.", " 未执行规则检查，导出时可指定 --rules PATH。");
+  }
+  if (view === 6 && data.audit.since)
+    get("intro").textContent += tr(" Changes since ", " 变更基准：") + data.audit.since.slice(0, 10);
+  get("query").placeholder = view === 6
+    ? tr("Find by owner, rule or task…", "按负责人、规则或任务查找…")
+    : tr("Search this view…", "搜索当前视图…");
   get("query").value = state().query;
   for (const list of [nav, get("directory")]) {
     list.querySelector("[aria-current]")?.removeAttribute("aria-current");
@@ -1078,6 +1196,7 @@ function showView(index, reset = false) {
     ["title", tr("Title", "标题")],
   ];
   if (view === 5) choices.push(["reach", tr("Most impact", "影响范围")]);
+  if (view === 6) choices.unshift(["severity", tr("Severity", "严重程度")]);
   setOptions("sort", choices, state().sort);
   get("sortLabel").replaceChildren(
     icon("sort"),
@@ -1236,8 +1355,18 @@ function setup() {
   get("menuTitle").textContent = tr("Views and areas", "视图与领域");
   nameControl(get("toggle"), `${data.name} · ${get("menuTitle").textContent}`);
   get("language").replaceChildren(icon("globe"), chinese ? "English" : "中文");
-  get("offline").replaceChildren(element("span", "dot"), tr("Offline snapshot", "离线快照"));
-  get("offline").title = tr("Regenerate the board after each change.", "内容变更后请重新生成看板。");
+  const offline = get("offline");
+  if (data.ci) {
+    const { status, history, count, generated } = data.ci;
+    const baseline = history === "compared" ? tr(`${count} prior`, `对比 ${count} 版`) : label(history);
+    offline.dataset.status = status;
+    const stamp = [tr("Snapshot", "快照"), data.revision.slice(0, 8), label(status)].join(" · ");
+    offline.replaceChildren(stamp, element("span", "baseline", `· ${baseline}`));
+    offline.title = `${data.revision} · ${generated} · ${baseline}`;
+  } else {
+    offline.replaceChildren(element("span", "dot"), tr("Offline snapshot", "离线快照"));
+    offline.title = tr("Regenerate the board after each change.", "内容变更后请重新生成看板。");
+  }
   get("disclaimer").replaceChildren(
     icon("info", 15),
     element(
@@ -1270,6 +1399,7 @@ function setup() {
     filterTitle: tr("Filter decisions", "筛选决策"),
     areaLabel: tr("Area", "领域"),
     statusLabel: tr("Status", "决策状态"),
+    ownerLabel: tr("Task owner", "任务负责人"),
     riskLabel: tr("Risk level", "风险等级"),
     flagLabel: tr("Only decisions with findings", "只看有待复核项的决策"),
     clear: tr("Clear filters", "清空筛选"),
@@ -1367,6 +1497,7 @@ get("filterForm").onsubmit = (event) => {
   state().filters = {
     area: get("area").value,
     status: get("status").value,
+    owner: view === 6 ? get("owner").value : "",
     risk: get("risk").value,
     flagged: get("flagged").checked,
   };

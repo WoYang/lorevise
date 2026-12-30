@@ -1,6 +1,7 @@
 ---
 id: DK-14
 status: proposed
+owner: Core maintainers
 area: Review
 depends_on: [DK-09, DK-12]
 targets:

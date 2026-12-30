@@ -53,7 +53,9 @@ An invalid path, duplicate decision ID, cycle or undeclared target stops loading
 
 ### Seven views from one snapshot
 
-The CLI embeds the shared board shell and [specialized views](../src/lorevise/assets/views.js) under one script hash and one style hash. The shell owns navigation, search, layout, language and theme. [The review layouts](decisions/04-review.md) consume the same records without changing the export schema. A comparison reads `observations`, a diagnostic reads `findings`, and a replacement is confirmed by the catalog's `successors`, not by the presence of a reference alone.
+The CLI embeds the shared board shell and [specialized views](../src/lorevise/assets/views.js) under one script hash and one style hash. The shell owns navigation, search, layout, language and theme. [The review layouts](decisions/04-review.md) consume the same records. A comparison reads `observations`, and a replacement is confirmed by the catalog's `successors`, not by the presence of a reference alone.
+
+At export, `board` adds the [audit report](../src/lorevise/audit.py) to the HTML snapshot, not to `index`. Each existing finding contributes one task. The queue also includes proposals, reassessments and optional Git and [rule checks](../src/lorevise/rules.py). The browser groups these by decision ID; it does not rerun the checks. Tasks and rule results never change `current`, effective status or test observations.
 
 The shared [column resizer](../src/lorevise/assets/splitters.js) measures visible grid tracks and table headers. It applies [local width preferences](decisions/07-widths.md) without changing the catalog, evidence or exported snapshot.
 
@@ -61,13 +63,13 @@ The unit of work is one decision record. The reader carries its ID between eligi
 
 | View | Data used by the [board shell](../src/lorevise/assets/board.js) | Example check |
 | --- | --- | --- |
-| Architecture constraints | Records with `effective` equal to `accepted` | A stale `TRAIL-02` remains visible after regeneration. |
+| Architecture constraints | Records with `effective` equal to `accepted`, plus optional `audit.rules` | A stale `TRAIL-02` remains visible. With the example policy, each of its two rules checks one file. |
 | Decision catalog | All records, note paths and owners | Find the superseded `TRAIL-01`. |
 | Timeline | Dates, replacement references and confirmed successors | Compare `TRAIL-01` and `TRAIL-02`. Note dates are not deployments. |
 | Alternatives | Notes with alternatives or rejected status | Two 450 m legs expose the cost of rounding each leg. |
 | Target parity | Declarations and observations by target | Compare the report on `guide` with a test link on `kiosk`. |
 | Impact | Reverse traversal of dependencies and replacement links | `TRAIL-03` depends on `TRAIL-02`. This is not a function call. |
-| Decision health | Records with findings | One decision, `TRAIL-06`, accounts for two `no-tests` warnings. |
+| Decision health | `audit.tasks` grouped by decision | Two `no-tests` warnings on `TRAIL-06` and one proposal on `TRAIL-05` make three tasks, not three decisions. |
 
 ## Agent review workflow
 

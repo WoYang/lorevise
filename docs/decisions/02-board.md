@@ -1,6 +1,7 @@
 ---
 id: DK-02
 status: accepted
+level: L3
 area: Reading
 date: 2026-12-28
 owner: Board maintainers
@@ -11,12 +12,16 @@ targets:
     state: located
     sources: [src/lorevise/cli.py]
     tests: [tests/test_cli.py]
-    cases: ['tests.test_cli::test_no_board_injection_or_implicit_overwrite']
   board:
     state: located
     sources: [src/lorevise/assets/board.html, src/lorevise/assets/board.css, src/lorevise/assets/board.js]
     tests: [tools/browser_smoke.py]
-    cases: [check_offline, check_reader, check_edge_cases]
+invariants:
+  - id: passive-snapshot
+    description: Treat notes as data and allow the exported board to be read offline.
+    tests:
+      core: ['tests.test_cli::test_no_board_injection_or_implicit_overwrite']
+      board: [check_offline, check_reader, check_edge_cases]
 ---
 # Ship a self-contained, read-only board
 

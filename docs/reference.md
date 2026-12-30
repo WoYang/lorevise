@@ -232,6 +232,60 @@ After review remove `--preview` to write **one new proposed note**, never an app
 
 The reader preserves prior diagnostics for unlevelled records (`legacy` in `doctor`). Explicit L1 suppresses `no-targets`; L2 suppresses `no-tests` only. `doctor` reports levels, roots, evidence counts and findings. Missing configuration or malformed input exits 2, errors exit 1, warnings exit 1 only with `--strict`. Generated artifacts are disposable only after archiving required evidence privately. Remove CI and agent hooks to exit; leave Markdown in place. Back up original notes before adding fields unsupported by older readers.
 
+### Lifecycle patches and team audit (opt-in preview)
+
+`transition` and `audit` are independent of `check` and `review`. The offline board uses the same audit computation. No rule is enabled by default. Neither command writes to the workspace, approves a record, runs tests, contacts an issue tracker or changes the format-1 evidence fingerprint protocol. See [LV-05](decisions/19-team-audit.md).
+
+**Preview a transition.** From the workspace root, for example `examples/trails`:
+
+```sh
+lorevise transition TRAIL-05 reject --reason "Keep the current legend" > review.patch
+git apply --check review.patch
+```
+
+The shell creates `review.patch`. Read the diff and inspect `lorevise impact TRAIL-05` before applying it manually. Patch paths are relative to the configuration directory. If that is a subdirectory of a Git repository, run Git from the repository root with `--directory=examples/trails` (or the appropriate prefix). After review run `check` and submit the Markdown change for team approval. Git records authorship and time; a YAML comment preserves the single-line reason. `--json` returns `decision`, `from`, `to`, `supersedes`, `written: false` and the patch.
+
+| Current record | Action | Effect after applying and reviewing the patch |
+| --- | --- | --- |
+| Native proposal | `accept`, `reject`, `archive` | Only `accept` makes it a constraint. Dependencies and replaced records must still be accepted. |
+| Open reassessment | `archive`, `reject` | Record its outcome without changing the questioned decision. |
+| Accepted record without predecessors | `archive` | Retire it without a replacement. Inspect dependent decisions. |
+| Accepted successor | Propose another successor | Direct archival could silently reactivate previously replaced decisions. |
+
+For replacement, use `new NEW --supersedes OLD` with the required proposal arguments, then preview `transition NEW accept --reason "..."`. The original stays untouched; the catalog derives its superseded state. Imported ADRs, retired records and nonstandard status fields must be reviewed manually. Never update an evidence fingerprint to make a status change look verified.
+
+**Review team tasks.** `lorevise audit [--since REF] [--revision REV] [--rules PATH] [--previous PATH ...] [--resolutions PATH] [--as-of DATE] [--strict] [--json]` rebuilds a queue. No Git access is needed without `--since` or `--rules`.
+
+- `--since REF` compares a commit directly to the working tree, including local changes. A declared source edit is informational. A lost obligation on a previously accepted decision triggers `scope-reduced` (warning). With `--rules`, this includes changed or removed policy entries and formerly matched paths. `review --base REF` compares committed changes from the merge base, including removed records and indirect impacts. Its `reductions` list is informational and excludes external policy. With no baseline, neither command infers historical coverage.
+- `--revision REV` selects previously ingested case results, not a Git comparison base. Without it case reports are not loaded. Existing evidence findings such as `stale` and `reported-failed` are independent of text checks.
+- Versioned audits add `checks` for accepted decisions. Repeat `--previous` with distinct trusted audit files, oldest first. `--resolutions` reads reviewer annotations; `--as-of YYYY-MM-DD` evaluates their expiry instead of using the current UTC date. Both features require `--revision`. Paths are relative to the workspace. See [identity, review format, history and retention](verification.md). A resolution never changes the outcome or relaxes the exit policy.
+- `checks[].change` is an additive comparison label: `first-failure`, `new-failure`, `persistent`, `revalidated`, `reopened` or an empty string. It is separate from `state` (including reviewer annotations) and the actual `outcome`. A continued failure after recurrence is persistent, not a second recurrence. The [Actions adapter](continuous-verification.md) supplies the bounded history; the CLI itself never connects to GitHub.
+- `--json` returns schema 1 with workspace, revision, resolved `since` commit, `rules` and `tasks`. Each task has a decision, target, owner, rule ID where relevant, severity, code, detail and suggested action. Unowned reassessments use the original decision's owner if available; otherwise unowned tasks say `unassigned`. Informational proposals and source edits never block. Exit 1 means at least one error, or a warning with `--strict`; exit 2 means bad input or incomplete execution. Do not treat either as a clean result.
+
+**Opt into a policy.** Pass a workspace-relative YAML file explicitly. This example assumes `UI-01` declares a located `desktop` target. See the [runnable trail policy](../examples/trails/rules.yml) for a two-target example.
+
+```yaml
+rules:
+  - id: ui-no-storage
+    decision: UI-01
+    target: desktop
+    files: 'src/ui/**/*.py'
+    forbid: 'from storage import '
+```
+
+Use a nonempty list, unique IDs ignoring case and exactly one of `forbid` or `require` per rule. Match case-sensitive, single-line literal text in each file, including comments and strings. Quoted whitespace matters. No regex, commands or plugins. For a forbidden match the task reports the first line per file, not the source text. A missing required literal reports the file. Use architecture tests and `ingest` for semantic checks.
+
+Selectors are case-sensitive, relative to the target root and anchored. `*` and `?` match within one path segment. One `**/` can span zero or more directory levels. The scan considers **all currently present Git-tracked paths**, not just changed paths or the decision's declared files. It reads worktree bytes, not staged blobs; untracked files do not satisfy coverage. Use a complete, clean checkout in CI. Select only regular, nonempty UTF-8 source files up to 512 KiB. Invalid rules, missing decisions, invalid active targets, symlinks and unreadable inputs fail the command.
+
+| Rule status | Meaning | Team action |
+| --- | --- | --- |
+| `clean` | At least one file checked; no literal violation | Inspect tests separately. |
+| `violated` | `rule-violation` error | Inspect the reported path and code context. |
+| `unmatched` | `unmatched-rule` error, zero files checked | Repair the path or target, or retire the rule. |
+| `inactive` | `inactive-rule` warning, skipped because the decision is not effective | Retire or review the binding; no automatic transfer to a successor. |
+
+**Weekly CI review.** Schedule a trusted job in your own CI; nothing is installed automatically. In a clean checkout after the project's capture, tests and ingest steps, run `lorevise audit --rules rules.yml --revision "$TESTED_REVISION" --json > decision-audit.json`. For change-based review add `--since "$LAST_REVIEWED_COMMIT"` with that commit available locally. Retain the report privately even on exit 1, preserve the exit code and never override a failed test job. Route tasks by owner. Review the code, fix the binding, collect new evidence or propose a replacement. Rerun on the reviewed revision and compare the queue. Use your existing tracker for acknowledgements; this is not a persistent issue database. To opt out, remove the job and policy file, not the Markdown history.
+
 ### Optional handoff
 
 `review --agent --json` accepts the same scopes and evidence selector as `review`. The focused `decisionkit.review-handoff` (schema 2) expands only required `constraints` and their `checks`. Inspect `deferred` for all other accepted matches: ID, title, tier, priority, distance, immediate `via` parents and warning codes. These are not cleared checks. The `summary` counts the complete graph. Use `show ID` with the same revision for a workspace note, or repeat the same scope with `--full` for all accepted constraints and checks in the selected snapshot.
@@ -276,7 +330,7 @@ By default, text and agent reviews focus on the following tiers. `distance` is t
 | `impact ID` | Return all reachable incoming references once, excluding the starting ID. |
 | `fingerprint ID TARGET` | Calculate a proposed digest. Requires a declared report and all inputs. |
 | `index [-o FILE] [--force]` | Write `.lorevise/index.json` beside the config by default. |
-| `board [--lang en\|zh-CN] [--include-source] [-o FILE] [--force]` | Write `.lorevise/board.html` beside the config by default. |
+| `board [--lang en\|zh-CN] [--include-source] [--rules PATH] [--since REF] [--previous PATH ...] [--resolutions PATH] [--as-of DATE] [-o FILE] [--force]` | Write `.lorevise/board.html` beside the config by default. The embedded audit includes any supplied history and review text. |
 
 Explicit `-o` paths are relative to the current working directory or absolute. Use a trusted output location. The extension must match the export. `--force` only replaces a file with the expected generator marker; the marker is not proof of origin.
 
@@ -287,6 +341,14 @@ Default search returns accepted **references**, not verdicts. It skips records w
 The [project architecture](diagrams/architecture.svg) shows which files each stage reads. The [Agent review workflow](diagrams/agent-workflow.svg) shows when to request references and how to proceed without them. It is an [optional review procedure](../skills/lorevise-review/SKILL.md), not a command run by Lorevise.
 
 ### Reviewing the offline board
+
+`board` computes `audit` at export time from the same catalog. Without Git it includes existing findings once, open proposals and reassessments. In a trusted checkout, add `--rules PATH` for a workspace-relative policy and/or `--since REF` to flag changes to declared sources. `--since` does not restrict which files the policy checks. `--revision REV` separately loads case evidence. Example from the source root:
+
+```sh
+lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD -o trails-audit.html
+```
+
+A successful export means the snapshot was written, even with error tasks. Use `audit` with the same inputs for CI status. Invalid policy or Git input stops export before replacing the previous board. The HTML includes task owners, details, rule IDs, counts and the resolved comparison base when requested. The scanner does not embed source excerpts or rule literals. Filters do not redact data. Regenerate after changes; the HTML never reads Git or executes a rule. `index` and test observations are unchanged.
 
 Each view opens the same decision reader. **Overview** shows intent, behavioral contracts and revisit conditions. **Rationale** preserves context, alternatives, assumptions and consequences. **Implementation & tests** separates target paths from observations. **Relations** follows declared links. **Evolution** compares declared and effective status and explicit replacement links. Use the left and right arrows on a focused tab.
 
@@ -316,9 +378,9 @@ Select the project name in the toolbar to browse all view names and unfiltered d
 
 Use **View in** beside a decision ID to follow that record into another view without resetting filters. Inapplicable views and views that currently filter out that decision are disabled. In **Target parity** the selected cell opens a preview; use **Open decision** for the reader. A target or finding can start a review request with its identifier, not a verdict. Reassessment links appear separately from the impact graph, including after the request is closed.
 
-- **Architecture constraints** offers quick filters for high or critical risk and for findings. Select a target in the overview to inspect its declaration and evidence. **Decision catalog** also lists proposals and historical records.
+- **Architecture constraints** lists accepted decisions only. *Findings* includes errors and warnings, not informational source changes. With a policy, *Rules* narrows the list to decisions with rule results. **Overview** shows the target, file count and status for each rule. A clean result opens the target evidence; a violation or unmatched selector opens its first task in **Decision health**. If that task is filtered out, clear the relevant health filters first. Inactive rules are skipped and appear as warnings in health, not as active constraints. No policy means no rule check, not a clean scan. **Decision catalog** also lists proposals and historical records.
 - **Target parity** includes history unless filtered by status. Select a cell or use the arrow keys on a focused cell to preview source, test and report paths. Open the decision for the complete evidence. *Different states* compares implementation and verification labels, treating an undeclared target as a separate unknown, not a failure. It does not compare path contents or prove behavioral differences. *No-test alerts* means a `no-tests` finding, not every missing declaration. Quick filters count decisions after search and regular filters.
-- **Decision health** counts affected decisions in the project menu and individual errors and warnings in the filtered list. Select a finding to inspect its reason and a suggested check. The board does not run tests, rebind reports, or assign a health score.
+- **Decision health** groups tasks by decision and sorts by highest severity first. The heading counts decisions. The severity buttons count tasks after search and regular filters, including *Task owner*. Choose *Error*, *Warning* or *Info* to narrow the queue, or *Tasks* to restore all severities. Select a task in **Implementation & tests** to see the owner, reason, location where available and next check. A review draft for an accepted decision includes the task code and any target and rule ID. The board does not run tests, rebind reports, mark tasks done or assign a health score.
 - **Impact** centers the selected record between its outgoing and incoming references. Solid lines mark dependencies. Dashed lines include both confirmed and proposed replacements; read the edge label and status. Select a neighbor to recenter or expand indirect references. Missing IDs are not navigable. These links come from notes, not an analysis of source code.
 - **Timeline** compares explicitly related versions, not merely adjacent dates. **Alternatives** lets you switch between the original alternatives and decision text when both exist. Reconsideration conditions come only from the note. No counterexample is executed.
 

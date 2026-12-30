@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-- Clarify [Lorevise's purpose](docs/decisions/18-positioning.md): help software teams manage and verify engineering decisions, with or without AI. No workflow, command or record format changes.
+- Add a [continuous verification adapter](docs/continuous-verification.md) and a single-target Actions example. Distinguish first, new and persistent failures from revalidation and recurrence. Attach a revision-stamped seven-view preview, summarize the same audit, and isolate optional public deployment from testing. No local network behavior or automatic approvals. See [LV-07](docs/decisions/21-ci-history.md).
+- Compare accepted verification obligations across Git snapshots, including removed legacy case mappings. `audit --since REF --strict` can fail on a review warning even if `doctor` reports healthy links. `review` remains informational.
+- Compare explicit `--previous` audits and optionally read `--resolutions` in `audit` and `board`. Explain changed contracts, missing checks, revalidation, recurrence and expiring reviews separately from current outcomes. See [LV-06](docs/decisions/20-verification-loop.md).
+- Exercise the repository's own behavioral contracts, literal checks and CI reporting. Existing native notes remain readable; the revised self-records require fresh evidence. The local development milestones are not releases or field results.
+
+- Integrate owner and severity filters into **Decision health** and optional rule results into **Architecture constraints**. `board --rules PATH --since REF` shares the audit computation; neither flag is required. The seven views and evidence semantics stay unchanged.
+- Add opt-in `transition` patch previews and an `audit` queue for proposals, reassessments, evidence findings and changed sources. Optional literal rules distinguish a violation from a selector checking zero tracked files. No default policy, CI, fingerprint or format-1 changes. See [LV-05](docs/decisions/19-team-audit.md).
+- Document the [product principles](docs/product-principles.md) behind [Lorevise's purpose](docs/decisions/18-positioning.md), including five questions for evaluating new features and the limits of model assistance. No command or record format changes.
 
 ## 0.7.6 · Read existing ADR archives (source preview)
 

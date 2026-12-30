@@ -1,5 +1,70 @@
 "use strict";
 
+function auditGroups(entries, field = "decision") {
+  const groups = new Map();
+  for (const entry of entries) {
+    const key = entry[field];
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  return groups;
+}
+
+function tasksFor(record) {
+  return tasksByDecision.get(record.decision.id) || [];
+}
+
+function rulesFor(record) {
+  return rulesByDecision.get(record.decision.id) || [];
+}
+
+function appendChecks(panel, record, target) {
+  const checks = (checksByDecision.get(record.decision.id) || []).filter(
+    (check) => !target || check.target === target,
+  );
+  if (!checks.length) return;
+  const section = element("section", "verification-log");
+  section.append(element("h3", "", tr("Verification history", "验证历史") + ` · ${checks.length}`));
+  for (const check of checks) {
+    const item = element("details");
+    const title = element("summary");
+    const context = [check.target, check.behavior || label(check.kind)].join(" · ");
+    title.append(element("strong", "", context), pill(check.outcome));
+    const status = check.change && ["open", "reopened"].includes(check.state) ? check.change : check.state;
+    if (status !== "observed") title.append(pill(status));
+    title.append(element("code", "check-name", check.name));
+    item.append(title, element("code", "check-id", check.id));
+    for (const sample of [...check.history, { revision: data.audit.revision, outcome: check.outcome }]) {
+      item.append(group("sample", element("code", "", sample.revision), pill(sample.outcome)));
+    }
+    const review = check.resolution;
+    if (review) {
+      const provenance = [review.revision, label(review.state), review.reviewer, review.reference];
+      if (review.expires) provenance.push(tr("Expires ", "到期 ") + review.expires);
+      item.append(element("p", "muted", provenance.join(" · ")), element("p", "", review.reason));
+    }
+    section.append(item);
+  }
+  panel.append(section);
+}
+
+function ownerName(owner) {
+  return owner === "unassigned" ? label(owner) : owner;
+}
+
+function taskCount(count) {
+  return tr(`${count} ${count === 1 ? "task" : "tasks"}`, `${count} 项任务`);
+}
+
+function scopedTasks(record, scope) {
+  const tasks = tasksFor(record);
+  return scope === "all" ? tasks : tasks.filter((task) => task.severity === scope);
+}
+
+function constraintIssues(record) {
+  return tasksFor(record).filter((task) => task.severity !== "info").length;
+}
+
 function observationFor(record, target) {
   return Object.hasOwn(record.observations, target) ? record.observations[target] : null;
 }
@@ -14,7 +79,9 @@ function differsByTarget(record) {
 
 function scopeMatches(scope, record) {
   if (scope === "risk") return record.decision.risk !== "normal";
-  if (scope === "issues") return record.findings.length > 0;
+  if (scope === "issues") return constraintIssues(record) > 0;
+  if (scope === "rules") return rulesFor(record).length > 0;
+  if (["error", "warning", "info"].includes(scope)) return scopedTasks(record, scope).length > 0;
   if (scope === "diff") return differsByTarget(record);
   if (scope === "missing") return record.findings.some((issue) => issue.code === "no-tests");
   return true;
@@ -23,15 +90,22 @@ function scopeMatches(scope, record) {
 function scopedItems(filtered) {
   const bar = get("scopes");
   bar.replaceChildren();
-  bar.hidden = !sets[view].length || !(view === 0 || (view === 4 && data.targets.length));
+  bar.classList.toggle("diagnostic-summary", view === 6);
+  bar.hidden = !sets[view].length || !(view === 0 || view === 6 || (view === 4 && data.targets.length));
   if (bar.hidden) return filtered;
-  bar.setAttribute("aria-label", tr("Review focus", "复核范围"));
-  const choices = [["all", tr("All", "全部")]];
-  if (view === 0) {
+  bar.setAttribute(
+    "aria-label",
+    view === 6 ? tr("Audit tasks by severity", "按严重程度筛选审计任务") : tr("Review focus", "复核范围"),
+  );
+  const choices = [["all", view === 6 ? tr("Tasks", "任务") : tr("All", "全部")]];
+  if (view === 6) {
+    for (const severity of ["error", "warning", "info"]) choices.push([severity, label(severity)]);
+  } else if (view === 0) {
     choices.push(
       ["risk", tr("High + critical", "高及关键风险")],
       ["issues", tr("Findings", "待复核")],
     );
+    if (data.audit.rules.length) choices.push(["rules", tr("Rules", "有规则")]);
   } else {
     if (data.targets.length > 1)
       choices.push(["diff", tr("Different states", "状态有差异")]);
@@ -46,7 +120,11 @@ function scopedItems(filtered) {
       renderList();
       bar.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     });
-    choice.append(element("span", "", matches.length));
+    const count = view === 6
+      ? matches.reduce((total, record) => total + scopedTasks(record, key).length, 0)
+      : matches.length;
+    if (view === 6 && key === "all") choice.classList.add("diagnostic-count");
+    choice.append(" ", element("span", "", count));
     choice.dataset.scope = key;
     choice.setAttribute("aria-pressed", String(state().scope === key));
     bar.append(choice);
@@ -80,6 +158,61 @@ function constraintPreview(record) {
   }
   block.append(list);
   return block;
+}
+
+function matchedFiles(rule) {
+  return tr(`${rule.matched} ${rule.matched === 1 ? "file" : "files"}`, `${rule.matched} 个文件`);
+}
+
+function taskChoice(scope) {
+  return `finding:${scope}`;
+}
+
+function ruleResults(record) {
+  const rules = rulesFor(record);
+  const section = element("section", "rule-results");
+  section.append(element("h3", "", tr("Rule results", "规则执行结果")));
+  if (!rules.length) {
+    section.append(element("p", "muted", tr("No rule for this decision.", "本次检查没有关联此决策的规则。")));
+    return section;
+  }
+  const health = views[6];
+  const visible = filterPredicate(health)(record);
+  const failures = auditGroups(tasksFor(record), "rule");
+  const positions = new Map(scopedTasks(record, health.scope).map((task, index) => [task, index]));
+  const list = group("proof-list");
+  for (const rule of rules) {
+    const tasks = failures.get(rule.id) || [];
+    const first = tasks[0];
+    const clean = rule.status === "clean";
+    const row = button("", () => {
+      if (clean) {
+        switchTab("evidence", true);
+        focusTarget(rule.target);
+        return;
+      }
+      health.selected = record.decision.id;
+      health.choices.set(`${taskChoice(health.scope)}:${health.selected}`, positions.get(first));
+      showView(6);
+      scrollToSelection();
+      get("detail").querySelector('.finding[aria-pressed="true"]').focus();
+    }, "proof-link rule-result");
+    row.dataset.rule = rule.id;
+    const title = group("rule-name", element("strong", "", rule.id), element("span", "", rule.target));
+    if (tasks.length > 1) title.append(element("span", "", taskCount(tasks.length)));
+    if (first) title.append(element("code", "", first.detail));
+    row.append(title, element("span", "file-count", matchedFiles(rule)), pill(rule.status));
+    if (!clean && (!visible || !positions.has(first))) {
+      row.disabled = true;
+      row.append(element("span", "muted", tr("Filtered out in health", "任务已被健康度筛选隐藏")));
+    } else {
+      row.title = clean ? tr("Inspect target", "查看目标依据") : tr("Open audit task", "查看审计任务");
+      row.append(icon("right"));
+    }
+    list.append(row);
+  }
+  section.append(list);
+  return section;
 }
 
 function matrixCell(record, target) {
@@ -220,6 +353,7 @@ function showProof(record, target, cell) {
         element("p", "missing-paths", label("missing") + ": " + observation.missing.join(", ")),
       );
   }
+  appendChecks(proof, record, target);
   if (record.effective === "accepted") {
     const review = button(tr("Review this target", "针对该目标提出复核"), () => openDraft("reassess", record, target), "inline-link");
     review.id = "reviewTarget";
@@ -239,33 +373,26 @@ function showProof(record, target, cell) {
   if (cell === document.activeElement) cell.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-function diagnosticSummary() {
-  const findings = items.flatMap((record) => record.findings);
-  const errors = findings.filter((issue) => issue.severity === "error").length;
-  const warnings = findings.length - errors;
-  const art = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  art.setAttribute("viewBox", "0 0 180 110");
-  art.setAttribute("aria-hidden", "true");
-  for (let ring = 0; ring < 22; ring++) {
-    const path = document.createElementNS(art.namespaceURI, "path");
-    path.setAttribute("d", "M 4 82 C -8 28 47 51 88 15 S 180 6 167 56 S 127 78 85 98 S 11 123 4 82 Z");
-    path.setAttribute("transform", `translate(${ring * 4.6} ${ring * 1.7}) scale(${1 - ring * 0.04})`);
-    art.append(path);
-  }
-  return group(
-    "diagnostic-summary",
-    art,
-    group(
-      "diagnostic-count",
-      element("strong", "", findings.length),
-      tr(findings.length === 1 ? "finding" : "findings", "项待复核"),
-    ),
-    element("p", "", `${label("error")} ${errors}  ·  ${label("warning")} ${warnings}`),
-  );
-}
-
-function nextCheck(code) {
-  switch (code) {
+function nextCheck(task) {
+  switch (task.code) {
+    case "scope-reduced":
+      return tr(task.action, "恢复原验证范围或评审变更原因。移除验证项不能代替复验。");
+    case "contract-changed":
+      return tr(task.action, "请单独评审新契约，不能用新契约的结果关闭旧问题。");
+    case "exception-expired":
+      return tr(task.action, "重新评审例外原因，并收集新的验证证据。");
+    case "open-proposal":
+      return tr(task.action, "先核对设计依据与备选方案，再由团队决定采纳或否决。");
+    case "open-reassessment":
+      return tr(task.action, "核对原决策，在复核请求中记录结论。复核本身不会撤销原决策。");
+    case "source-changed":
+      return tr(task.action, "对照决策核查源码变更。文件改动不表示已经违反约束。");
+    case "rule-violation":
+      return tr(task.action, "结合代码上下文核对文本匹配，修复实现或提议调整规则。");
+    case "unmatched-rule":
+      return tr(task.action, "没有文件被检查。核对目标目录、Git 跟踪范围和匹配模式。");
+    case "inactive-rule":
+      return tr(task.action, "核实决策状态，移除旧规则或明确改绑。不会自动转移给后继决策。");
     case "no-tests":
     case "unmapped-behavior":
     case "unknown":
@@ -335,17 +462,28 @@ function bindChoices(group, kind, render) {
 }
 
 function diagnosticQueue(record) {
+  const tasks = scopedTasks(record, state().scope);
   const queue = group("issues review-queue");
   const detail = group("review-step");
   detail.setAttribute("aria-live", "polite");
   function choose(index) {
-    const issue = record.findings[index];
+    const issue = tasks[index];
+    const rule = rulesById.get(issue.rule);
+    const trigger = [issue.target, issue.rule, issue.code].filter(Boolean).join(" · ");
+    const meta = group("task-meta", icon("person", 15), element("span", "", ownerName(issue.owner)));
+    if (rule) {
+      meta.append(pill(rule.status));
+      if (rule.status !== "inactive") meta.append(element("span", "", matchedFiles(rule)));
+    }
     detail.replaceChildren(
-      element("strong", "", [issue.target, issue.code].filter(Boolean).join(" · ")),
-      element("p", "muted", issue.detail),
-      element("p", "", nextCheck(issue.code)),
+      meta,
+      element("strong", "", trigger),
+      element("p", "muted", issue.code === "inactive-rule" ? label(issue.detail) : issue.detail),
+      element("p", "", nextCheck(issue)),
     );
-    if (issue.target) {
+    if (issue.code === "open-proposal") {
+      detail.append(button(tr("Read proposal", "查看提案"), () => switchTab("overview", true), "inspect"));
+    } else if (issue.target && observationFor(record, issue.target)) {
       const inspect = button(
         tr("Inspect target", "查看目标依据"),
         () => focusTarget(issue.target),
@@ -353,30 +491,36 @@ function diagnosticQueue(record) {
       );
       inspect.append(icon("arrow", 15));
       detail.append(inspect);
-    } else if (byId.has(issue.detail)) {
+    } else if (!rule && byId.has(issue.detail)) {
       detail.append(button(tr("Open reference", "查看关联决策"), () => visit(issue.detail), "inspect"));
     }
     if (record.effective === "accepted") {
-      const trigger = [issue.target, issue.code].filter(Boolean).join(" · ");
-      const review = button(tr("Review this finding", "针对该项提出复核"), () => openDraft("reassess", record, trigger), "inline-link");
+      const review = button(
+        tr("Request review", "针对该项提出复核"),
+        () => openDraft("reassess", record, trigger),
+        "inline-link",
+      );
       review.id = "reviewFinding";
       detail.append(review);
     }
   }
-  for (const issue of record.findings) {
+  for (const issue of tasks) {
     const row = button("", null, "finding " + issue.severity);
+    const context = [issue.target, issue.rule].filter(Boolean).join(" · ");
     row.append(
-      icon("alert"),
-      element("strong", "", issue.target || record.decision.id),
+      icon(issue.severity === "info" ? "info" : "alert"),
+      element("strong", "", context || record.decision.id),
       element("span", "", label(issue.code)),
       element("span", "severity", label(issue.severity)),
     );
+    if (["source-changed", "rule-violation"].includes(issue.code))
+      row.append(element("code", "task-path", issue.detail));
     queue.append(row);
   }
-  bindChoices(queue, "finding", choose);
+  bindChoices(queue, taskChoice(state().scope), choose);
   return group(
     "diagnostic-queue",
-    element("h3", "", findingsText(record.findings.length)),
+    element("h3", "", tr(`Audit tasks · ${tasks.length}`, `审计任务 · ${tasks.length}`)),
     queue,
     detail,
   );

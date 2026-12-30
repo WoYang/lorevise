@@ -64,17 +64,19 @@ flowchart LR
 
 [看板外壳](../src/lorevise/assets/board.js)管理导航、筛选和阅读状态，[专用视图](../src/lorevise/assets/views.js)展示对照与关系，[分栏组件](../src/lorevise/assets/splitters.js)只处理本地宽度偏好。页面不回读仓库，也不把交互结果写回原文。
 
+导出时，`board` 将[审计结果](../src/lorevise/audit.py)嵌入 HTML 快照，不改变 `index`。每项已有诊断只生成一条任务，另加待评审提案、复核请求，以及显式启用的源码变更提示与[规则检查](../src/lorevise/rules.py)结果。页面按决策编号分组，不重新执行检查。任务和规则结果都不会改变 `current`、生效状态或测试观察。
+
 以一条决策记录为中心，阅读器在适用的视图间传递同一个编号。[引用组件](../src/lorevise/assets/citations.js)只导出手选记录，不附加完整 Markdown 或自动展开依赖。[草案组件](../src/lorevise/assets/drafts.js)生成独立的提案，不修改快照。`reassesses` 是复核引用，单列在影响图之外；它不使原决策失效，也不改变原决策的证据。详见[生命周期提案](decisions/16-lifecycle.md)。
 
 | 视图 | 数据来源 | 用样例核对什么 |
 | --- | --- | --- |
-| 架构约束 | `effective` 为 `accepted` 的记录 | `TRAIL-02` 即使出现 `stale` 仍保留，提醒评审者复核。 |
+| 架构约束 | `effective` 为 `accepted` 的记录及可选的 `audit.rules` | `TRAIL-02` 即使出现 `stale` 仍保留。启用示例策略后，两条规则各检查一个文件。 |
 | 决策目录 | 全部记录、来源与负责人 | 能找到已经被取代的 `TRAIL-01`。 |
 | 演进时间线 | 声明日期、取代引用与已确认后继 | 对照 `TRAIL-01` 与 `TRAIL-02`；日期不是上线时间。 |
 | 避坑依据 | 有备选方案的记录或已否决记录 | 用两个 450 米路段说明逐段取整为什么会丢失距离。 |
 | 跨端一致性 | 每个目标的声明与 `observations` | 同一决策的 `guide` 有报告，`kiosk` 只有测试路径。 |
 | 影响分析 | 依赖和取代引用的反向遍历 | `TRAIL-03` 依赖 `TRAIL-02`，不代表两个函数互相调用。 |
-| 决策健康度 | 非空 `findings` | 原始样例只有 `TRAIL-06` 受影响，但有两条 `no-tests`。 |
+| 决策健康度 | 按决策分组的 `audit.tasks` | `TRAIL-06` 有两条 `no-tests` 提醒，`TRAIL-05` 有一个待评审提案，共两条决策、三项任务。 |
 
 ## 4. Agent 工作流程：何时查、何时停
 

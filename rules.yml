@@ -1,0 +1,16 @@
+rules:
+  - id: offline-board
+    decision: DK-02
+    target: board
+    files: src/lorevise/assets/*.js
+    forbid: 'fetch('
+  - id: passive-notes
+    decision: DK-02
+    target: board
+    files: src/lorevise/assets/*.js
+    forbid: '.innerHTML'
+  - id: read-only-policy
+    decision: DK-10
+    target: core
+    files: src/lorevise/evidence.py
+    forbid: 'import subprocess'

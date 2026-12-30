@@ -1,6 +1,7 @@
 ---
 id: LV-01
 status: proposed
+owner: Core maintainers
 area: Compatibility
 risk: high
 depends_on: [DK-09, DK-10, DK-12, DK-13]
