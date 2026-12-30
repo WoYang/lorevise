@@ -9,7 +9,6 @@ from .model import InputError
 from .parse import MAX_DOCUMENT, decode_document, read_text, under
 
 DEFAULT_CONFIG = "lorevise.yml"
-LEGACY_CONFIG = "decisionkit.yml"
 
 
 class Workspace:
@@ -19,13 +18,6 @@ class Workspace:
     def contains(self, name: str) -> bool:
         path = self.root / name
         return path.exists() or path.is_symlink()
-
-    def config_name(self) -> str:
-        if self.contains(LEGACY_CONFIG):
-            if self.contains(DEFAULT_CONFIG):
-                raise InputError("both workspace configurations exist; select one with -c PATH")
-            return LEGACY_CONFIG
-        return DEFAULT_CONFIG
 
     def directory(self, name: str) -> bool:
         return name == "." or under(self.root, name).is_dir()

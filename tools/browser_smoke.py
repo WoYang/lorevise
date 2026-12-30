@@ -675,7 +675,7 @@ def check_audit(page: Page, folder: Path) -> None:
     root = shutil.copytree(
         ROOT / "examples/trails",
         folder / "audit",
-        ignore=shutil.ignore_patterns(".lorevise", ".decisionkit"),
+        ignore=shutil.ignore_patterns(".lorevise"),
     )
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "add", "--", "guide/route.py", "kiosk/route.mjs"], cwd=root, check=True)
@@ -941,7 +941,7 @@ def check_edge_cases(page: Page, folder: Path) -> None:
     changed = shutil.copytree(
         ROOT / "examples/trails",
         folder / "changed",
-        ignore=shutil.ignore_patterns(".lorevise", ".decisionkit"),
+        ignore=shutil.ignore_patterns(".lorevise"),
     )
     (changed / "guide/result.txt").write_text("A changed result", encoding="utf-8")
     stale = folder / "stale.html"

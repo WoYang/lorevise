@@ -4,7 +4,7 @@
 
 **Lorevise helps software teams manage and verify engineering decisions. It preserves design intent, tracks how decisions evolve, and links them to implementations and verification evidence. As AI models improve, Lorevise should remain useful in its own right.**
 
-0.7.14 · Alpha · [Release notes and installation](docs/releases/v0.7.14.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Upgrade from DecisionKit](docs/reference.md)
+0.7.15 · Alpha · [Release notes and installation](docs/releases/v0.7.15.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Command reference](docs/reference.md)
 
 [简体中文](README.zh-CN.md) · [Review guide](docs/architecture.md) · [Project architecture](docs/diagrams/architecture.svg) · [Agent workflow](docs/diagrams/agent-workflow.svg) · [Reference](docs/reference.md) · [Evaluation](evaluation/README.md) · [Contributing](CONTRIBUTING.md)
 
@@ -112,6 +112,20 @@ In **Architecture constraints → Rules**, open `TRAIL-02`. Each rule shows the 
 
 ## Start small
 
+**Existing project.** [Install Lorevise 0.7.15](docs/releases/v0.7.15.md), then run this from a trusted project root:
+
+```sh
+lorevise setup
+```
+
+**First run in a terminal:** the guide explains why review is on demand. Code shows the current implementation; historical intent may be outdated. Continue or cancel, choose optional CI drafts (default: none), then review the configuration and files. Pressing Enter at the final prompt cancels. No hooks, agent instructions or active jobs are installed.
+
+Use `--preview` for a read-only plan and `--non-interactive` for scripts. `--json`, explicit `--ci`, redirected input or output and an existing `lorevise.yml` also skip prompts; only `--preview` suppresses writes. Select `--adr-dir docs/adr` only after reviewing the archive. Share the configuration and notes in Git, not `.lorevise/board.html`. See [setup and evidence version boundaries](docs/reference.md).
+
+**Optional CI.** Add `--ci github` or `--ci gitlab` to the same command. `--preview` prints the complete YAML. Without it, review the drafts under `.lorevise/ci/`; neither pipeline is edited. After [manual activation](docs/continuous-verification.md), the advisory jobs check links and changes in same-project PRs/MRs. They do not run your tests or upload notes. Use the separate [JUnit example](examples/github-actions/ci.yml) for test evidence.
+
+**Tutorial with an example proposal:**
+
 ```sh
 lorevise init my-project
 cd my-project
@@ -154,6 +168,8 @@ Each query, check or export builds an in-memory catalog from the selected worksp
 For example, [the guide](examples/trails/guide/route.py) adds the legs before rounding. The [450 + 450 metre test](examples/trails/guide/test_route.py) distinguishes that behavior from rounding each leg. With permission, use `related` and `show` to find [TRAIL-02](examples/trails/decisions/02-sum.md). It explains the choice; it cannot tell you whether that test passed on your revision.
 
 Without access or a matching note, continue the code review and mark missing context as unknown. Report behavior, intent and evidence separately. Refer unresolved conflicts to the owner. See the [worked review and example handoff](docs/architecture.md) or use the [controlled pilot](evaluation/README.md) to measure whether consulting history helps or hurts.
+
+For routine edits, review the diff. For a hard-to-reverse change, first state a testable risk, then consult relevant evidence with permission. The [field and timing studies](evaluation/README.md) compare human review costs and changes in judgment separately. Neither study is a rollout recommendation.
 
 **Limits:** `check` does not run tests, verify report authors, prove behavior or certify parity. A fingerprint only detects changes to its declared inputs. JSON and HTML contain note text and paths even when filtered. Treat generated files as sensitive. See [Security](SECURITY.md).
 

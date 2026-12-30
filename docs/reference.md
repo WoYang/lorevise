@@ -4,20 +4,13 @@
 
 The [decision record](decisions/18-positioning.md) is the starting point for team review. Use `show` to trace its rationale and successors, `review` to locate affected records and `check` to flag gaps in the declared evidence. None requires an AI agent or establishes that the implementation is correct.
 
-## Upgrading from DecisionKit
-
-Install from [source](../README.md) in a fresh environment. Replace `decision-kit` with `lorevise` in scripts and CI. The distribution and Python module are both `lorevise`; no old package or executable is installed. The optional skill is now [lorevise-review](../skills/lorevise-review/SKILL.md).
-
-1. **Inspect before changing anything.** Run `lorevise doctor -c decisionkit.yml` in the existing workspace. Do not run `init`. A single `decisionkit.yml` still works by default. When both filenames exist, use `-c PATH`. Automatic Git review selects the configuration separately in each snapshot.
-2. **Preserve the evidence.** Stop writers and back up the configuration, notes, reports and generated files. Ignore both `.decisionkit/` and `.lorevise/` in Git. With `decisionkit.yml` and an explicit `--revision`, a target can use the old directory only if neither a new capture nor a new result exists for it. A new capture never inherits an old pass. Default writes, including `capture` and `ingest`, use `.lorevise/` only. Finish an in-progress run before switching tools.
-3. **Migrate when ready.** Rename the configuration to `lorevise.yml` without changing its contents. To retain results, copy the corresponding `inputs/` and `evidence/` files together into a fresh `.lorevise/` or rerun the tests. Never merge two runs for the same target. The new configuration does not read `.decisionkit/`. Run `lorevise doctor --revision REV` against the same revision and compare outcomes. Regenerate exports; an old export at an explicit output path still requires `--force`.
-4. **Roll back if needed.** Restore the original files and environment from the same backup. Keep newer proposals separately. Never edit a checksum or refresh a fingerprint to silence drift.
-
-Existing IDs, the format-1 fingerprint tag `decisionkit/1` and the `decisionkit.review-handoff` type (schemas 1 and 2) are protocol identifiers, not executable names. New exports and normalized bundles identify their generator as `lorevise`. A run's `path` names the actual workspace-relative evidence file. The reader checks both generations of bundles against the same checksum, target, revision and input rules.
-
 ## Workspace
 
 Paths are relative to the directory containing `lorevise.yml`, **not** the shell's working directory. A single workspace can name several implementations. Choose a common parent directory rather than linking outside it.
+
+Git review and audit look for the same configuration filename on both sides of a comparison. Use `-c PATH` on commands that accept it to select another file. Captures and run results live only under `.lorevise/inputs/` and `.lorevise/evidence/`. Both bundle validation and replacement of existing exports require the `lorevise` generator. This marker is not proof of provenance.
+
+**Version boundary in 0.7.15.** The binding tag is `lorevise/1`. An otherwise valid manual binding from 0.7.14, or a case result read with `--revision` from that release, is `stale` under this reader. This is not a failed test. Preserve prior reports separately, use one build throughout a run, and capture fresh inputs before testing and ingesting new results. For manual evidence, review the new report before updating the declaration and its fingerprint. Never rebind an old pass just to clear a warning. Check `kind: lorevise.review-handoff` in clients of both Agent schemas. Decision IDs and Markdown records do not need rewriting.
 
 ```yaml
 version: 1
@@ -200,6 +193,33 @@ Use unique invariant IDs per decision and nonempty exact case lists on located t
 
 ## Command line
 
+### One-step project setup
+
+`setup [DIRECTORY] [--non-interactive] [--preview] [--json] [--ci github|gitlab ...] [--lang en|zh-CN] [--name NAME] [--notes DIR] [--adr-dir DIR] [--target NAME=DIR ...]` is available from [0.7.15](releases/v0.7.15.md). Use a trusted **existing** directory (default: current directory). Alternatively, use `uvx --no-config --isolated --no-cache --from /path/to/lorevise lorevise setup` with a trusted local checkout. The launcher may fetch dependencies; `setup` itself needs neither Git nor network access.
+
+```sh
+lorevise setup
+lorevise setup --preview --json
+lorevise setup --non-interactive --target guide=guide --target kiosk=kiosk
+lorevise setup --ci github --ci gitlab --preview
+```
+
+**First run in a terminal.** With no `lorevise.yml` and both input and output attached to a terminal, the guide uses English by default or Simplified Chinese with `--lang zh-CN`. The flag also sets the board language.
+
+1. Read why review is on demand: decisions explain past intent, not necessarily today's implementation. Inspect code and tests independently. Continue with Enter or cancel with `n`. Continuing does not install an agent integration or store consent for future actions.
+2. Choose `1` (default: no CI), `2` (GitHub), `3` (GitLab), `4` (both drafts) or `0` (cancel all setup). These are local drafts, not permission to activate a pipeline.
+3. Check the project root, configuration and exact list of new files. Confirm with `y` or `yes`. Enter at this final prompt cancels. Invalid answers repeat the question. A refusal exits `1`; EOF or Ctrl+C at a prompt exits `130`. Neither writes project files.
+
+**No prompts** with `--non-interactive`, `--json`, `--preview`, explicit `--ci`, a non-terminal input or output stream, or an existing configuration. Only `--preview` makes these runs read-only. No CI drafts are generated unless selected. To add a draft later, repeat the same setup options with `--ci github` or `--ci gitlab`; keep the original board language.
+
+- For a new workspace the defaults are `Decision workspace`, `app=.` and `docs/decisions`. Share `lorevise.yml` and the native notes directory, including its `.gitkeep` marker, so a new checkout can read the empty source. There is no tutorial record. `empty` is a warning, not a verification result; add a genuine proposal before using strict checks.
+- Without explicit sources, a candidate `docs/decisions`, `docs/adr`, `docs/adrs`, `doc/adr`, `adr` or `adrs` stops setup. These are path checks, not exhaustive discovery. Inspect the archive, then opt in via `--adr-dir DIR` (read in place; new notes default to `docs/lorevise`) or select a separate new `--notes DIR`. Use manual configuration for custom aliases and metadata. Never infer approval from the path.
+- An existing `lorevise.yml` is reused. Supplied options must agree with it. Validation uses the same reader and diagnostics as `doctor`; errors stop before writing. This does not run tests, edit hooks, configure a pipeline, update agent instructions or commit files.
+- The offline snapshot at `.lorevise/board.html` includes decision content, not the full source export. Keep it private. The local `.lorevise/.gitignore` ignores only itself and this board. It does not untrack previously committed files or replace the team's ignore policy for other evidence. Check Git status before sharing. Repeating the same plan leaves identical files alone. Different output is never overwritten: inspect it and deliberately use `board --force` with the desired language for an existing generated board.
+- `--preview` validates and renders in memory. JSON lists project-relative `config`, `board`, `create`, `written`, the preview flag and `diagnosis`. Exit 0 includes warnings, 1 indicates diagnostic errors with no writes, 2 indicates invalid or conflicting inputs or I/O failure. Ordinary write errors trigger cleanup of new files only; this is not crash recovery. To opt out, remove only unneeded files from the original `written` list after checking their current contents. Keep decisions, evidence and any pre-existing configuration.
+- `--ci github` and `--ci gitlab` add local drafts to that **same** plan. Repeat for both; duplicates are ignored. In JSON mode, omitting `--ci` omits the `ci` field. A requested provider adds `ci.<provider>.draft` (local path) and `destination` (suggested activation path only). `--preview` also prints the complete YAML, in `ci.<provider>.yaml` for JSON. Diagnostic errors leave `ci` empty. Drafts come from packaged templates; setup never merges or enables a workflow.
+- `.lorevise/ci/.gitignore` ignores itself and the two draft names, not other files. A different draft or ignore file blocks the entire operation, including a fresh setup. Keep edits elsewhere. For updates, compare a new preview in a clean checkout before manually merging changes. See [CI adoption](continuous-verification.md) for runner requirements, `LOREVISE_WHEEL_URL`, optional `LOREVISE_RULES`, staged rollout and removal.
+
 ### Adopt a workspace
 
 Choose **one** initialization template in a trusted directory. Target directories must already exist. Keep `.lorevise/` out of version control.
@@ -288,7 +308,7 @@ Selectors are case-sensitive, relative to the target root and anchored. `*` and 
 
 ### Optional handoff
 
-`review --agent --json` accepts the same scopes and evidence selector as `review`. The focused `decisionkit.review-handoff` (schema 2) expands only required `constraints` and their `checks`. Inspect `deferred` for all other accepted matches: ID, title, tier, priority, distance, immediate `via` parents and warning codes. These are not cleared checks. The `summary` counts the complete graph. Use `show ID` with the same revision for a workspace note, or repeat the same scope with `--full` for all accepted constraints and checks in the selected snapshot.
+`review --agent --json` accepts the same scopes and evidence selector as `review`. The focused `lorevise.review-handoff` (schema 2) expands only required `constraints` and their `checks`. Inspect `deferred` for all other accepted matches: ID, title, tier, priority, distance, immediate `via` parents and warning codes. These are not cleared checks. The `summary` counts the complete graph. Use `show ID` with the same revision for a workspace note, or repeat the same scope with `--full` for all accepted constraints and checks in the selected snapshot.
 
 **Migration:** consumers expecting the original complete handoff should use `review --agent --full --json` (schema 1, empty `deferred`). Both modes keep history pointers without inactive text, changed and unmapped paths, and checks with target roots, relative test files and exact case IDs. Action labels are suggestions, never commands. The `assessment` fields are deliberately null; the independent reviewer supplies facts, counterexamples, conflicts, gaps and questions. Empty checks are not approval. Keep outputs private.
 
@@ -311,10 +331,11 @@ By default, text and agent reviews focus on the following tiers. `distance` is t
 
 `review --json` returns schema 1, scope, base and HEAD identifiers where available, change kinds and paths, decision rows, summary, unmapped paths and limitations. Rows include the effective status (`removed` for old-only records), previous status, direct paths and immediate `via` parents along reverse dependency/replacement edges. Both old and new declarations count. A changed configuration selects all notes. Proposals and history are context, not current obligations. No call graph or semantic coverage is inferred. Exit 0 means a report was produced, **not** approval; invalid inputs exit 2. No checkouts, staging or tests are performed.
 
-`lorevise --version` identifies the installed distribution. Except for `init` and workspace-free `draft`, place `-c PATH` (or `--config PATH`) **after** the subcommand. All commands except `init` accept `--json`. The default config is `lorevise.yml` in the current directory, except for `inspect`, which reads configuration only on explicit request. `python -m lorevise` is equivalent.
+`lorevise --version` identifies the installed distribution. Except for `setup`, `init` and workspace-free `draft`, place `-c PATH` (or `--config PATH`) **after** the subcommand. All commands except `init` accept `--json`. The default config is `lorevise.yml` in the current directory, except for `inspect`, which reads configuration only on explicit request. `python -m lorevise` is equivalent.
 
 | Command | Behavior |
 | --- | --- |
+| `setup [DIRECTORY] [--non-interactive] [--preview] [--ci PROVIDER ...]` | Guide first local setup or run without prompts. Prepare an offline board and optional CI drafts without enabling a policy or adding example records. |
 | `init [DIRECTORY]` | Create a configuration and proposed example. Refuse existing configuration or decisions folder. |
 | `inspect DIRECTORY [-c CONFIG] [--strict]` | Read-only ADR preflight. Exit 0 for a report, 1 in strict mode for an empty archive or any issue, 2 for invalid inputs. |
 | `new ID --title TEXT --decision TEXT [--preview]` | Validate a proposed L1, L2 or L3 note in a selected native source. Optional `--reassesses ID` or `--supersedes ID` requires an existing accepted decision (D1 in the examples) and `--reason`. |
@@ -339,6 +360,8 @@ Default search returns accepted **references**, not verdicts. It skips records w
 `--mode review` includes all matching effective accepted intentions, even with findings. Errors and reported failures raise priority to critical; other findings raise normal to high. Declared risk is a floor. Review lists priority first, then relevance and ID, with target details. `--mode history` includes all statuses. Both are unlimited unless `--limit` is set. `--mode reference` is the default. Legacy `--all` keeps its three-item default. Do not combine `--all` with a mode.
 
 The [project architecture](diagrams/architecture.svg) shows which files each stage reads. The [Agent review workflow](diagrams/agent-workflow.svg) shows when to request references and how to proceed without them. It is an [optional review procedure](../skills/lorevise-review/SKILL.md), not a command run by Lorevise.
+
+The source-only [evaluation scripts](../evaluation/README.md) are not CLI subcommands or hooks. `python evaluation/study.py field DIR --tasks 6 --seed 83` schedules paired human reviews. `python evaluation/study.py timing DIR --seed 97` creates a separate five-arm study with staged prompts. Use different new directories. `python evaluation/study.py score DIR` reads the private assignment and completed scores, checks the design and prints diagnostic JSON. A reported stop reason is for trial review, never an automated project gate.
 
 ### Reviewing the offline board
 

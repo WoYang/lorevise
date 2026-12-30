@@ -9,7 +9,7 @@ from .catalog import Catalog
 from .model import Finding, InputError
 from .parse import relative, scalar
 from .review import deferred_row, presentation_rows, render_deferred, render_row, review_row
-from .workspace import GitTree, Workspace, git
+from .workspace import DEFAULT_CONFIG, GitTree, Workspace, git
 
 
 def git_path(value: str) -> str:
@@ -64,10 +64,9 @@ def analyze(
     revision: str | None = None,
 ) -> dict[str, Any]:
     root = config.parent.resolve() if config is not None else Path.cwd()
-    selected = relative(config.name) if config is not None else None
+    filename = relative(config.name) if config is not None else DEFAULT_CONFIG
     current: Workspace = Workspace(root)
     previous = None
-    previous_name = ""
     before = head = ""
     if paths:
         scope = "paths"
@@ -92,10 +91,8 @@ def analyze(
         changes = changed_files(root, before, scope, head)
         if before:
             tree = GitTree(root, before)
-            previous_name = selected or tree.config_name()
-            if previous_name in tree.entries:
-                previous = Catalog.build(tree, previous_name, allow_deleted=True)
-    filename = selected or current.config_name()
+            if filename in tree.entries:
+                previous = Catalog.build(tree, filename, allow_deleted=True)
     catalog = Catalog.build(
         current, filename, allow_deleted=previous is not None, revision=revision
     )
@@ -106,7 +103,7 @@ def analyze(
         "revision": revision,
         "base": before or None,
         "head": head or None,
-        **match_changes(catalog, previous, changes, filename, previous_name),
+        **match_changes(catalog, previous, changes, filename),
     }
 
 
@@ -177,14 +174,13 @@ def match_changes(
     previous: Catalog | None,
     changes: list[dict[str, Any]],
     filename: str,
-    previous_name: str,
 ) -> dict[str, Any]:
     paths = {path for change in changes for path in change["paths"]}
     direct: dict[str, set[str]] = defaultdict(set)
     via: dict[str, set[str]] = defaultdict(set)
     distances: dict[str, int] = {}
     old = previous.records if previous else {}
-    for snapshot, config_name in ((previous, previous_name), (catalog, filename)):
+    for snapshot in (previous, catalog):
         if snapshot is None:
             continue
         reverse: dict[str, set[str]] = defaultdict(set)
@@ -193,7 +189,7 @@ def match_changes(
             note = record.decision
             for parent in note.depends_on + note.supersedes:
                 reverse[parent].add(key)
-            for path in (config_name, *snapshot.links(record)):
+            for path in (filename, *snapshot.links(record)):
                 for candidate in (path, *(parent.as_posix() for parent in Path(path).parents)):
                     if candidate in paths:
                         direct[key].add(candidate)

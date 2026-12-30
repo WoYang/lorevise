@@ -185,6 +185,24 @@ def verify(stage: Path, out: Path) -> None:
     version = command(installed, [python, "-m", "lorevise", "--version"], env, capture=True)
     if version.strip() != f"Lorevise {distribution.version}":
         raise ValueError("module and wheel versions differ")
+    command(
+        installed,
+        [
+            python,
+            "-m",
+            "lorevise",
+            "setup",
+            str(stage),
+            "--non-interactive",
+            "--preview",
+            "--ci",
+            "github",
+            "--ci",
+            "gitlab",
+        ],
+        env,
+        capture=True,
+    )
     config = stage / "examples/trails/lorevise.yml"
     command(
         installed,

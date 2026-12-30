@@ -1,32 +1,65 @@
 """Opt-in setup and diagnostics for small, portable decision workspaces."""
 
 from collections import Counter
+from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import asdict
+from importlib.resources import files
 from pathlib import Path
+from textwrap import indent
 from typing import Any
 
 import yaml
 
+from .adr import source_specs
 from .catalog import Catalog, resolve_graph
 from .model import InputError
 from .parse import identifier, load_yaml, parse_note, read_text, relative, scalar, under
 from .proposal import draft
-from .workspace import DEFAULT_CONFIG, LEGACY_CONFIG, Workspace
+from .workspace import DEFAULT_CONFIG, Workspace
+
+CI_DESTINATIONS = {"github": ".github/workflows/lorevise.yml", "gitlab": "ci/lorevise.yml"}
 
 
-def initialize(
-    root: Path, name: str, notes: str, targets: list[str], adr: str | None, example: str | None
-) -> None:
-    root = root.resolve()
-    config = root / DEFAULT_CONFIG
+def ci_templates(providers: list[str]) -> dict[str, str]:
+    """Render standalone drafts from packaged resources, never from the target checkout."""
+    templates = files("lorevise").joinpath("templates")
+    script = templates.joinpath("review.sh").read_text(encoding="utf-8")
+    result = {}
+    for provider in CI_DESTINATIONS:
+        if provider not in providers:
+            continue
+        template = templates.joinpath(f"{provider}.yml.in").read_text(encoding="utf-8")
+        prefix, slot = template.rstrip().rsplit("\n", 1)
+        if slot.strip() != "@@REVIEW@@":
+            raise InputError(f"invalid packaged template: {provider}")
+        result[provider] = prefix + "\n" + indent(script, slot.removesuffix("@@REVIEW@@"))
+    return result
+
+
+def target_roots(root: Path, targets: list[str]) -> dict[str, str]:
+    roots: dict[str, str] = {}
+    for spec in targets or ["app=."]:
+        key, _, value = spec.partition("=")
+        key = identifier(key)
+        if key.casefold() in {item.casefold() for item in roots}:
+            raise InputError(f"duplicate target: {key}")
+        if value != "." and not under(root, relative(value)).is_dir():
+            raise InputError("target must be an existing directory or .")
+        roots[key] = value if value == "." else relative(value)
+    return roots
+
+
+def starter_config(
+    root: Path, name: str, notes: str, targets: list[str], adr: str | None
+) -> tuple[str, str]:
     workspace = Workspace(root)
     notes = relative(notes)
     folder = under(root, notes)
     if (
         workspace.contains(DEFAULT_CONFIG)
-        or workspace.contains(LEGACY_CONFIG)
         or folder.exists()
-        or any(folder.is_relative_to(root / name) for name in (DEFAULT_CONFIG, LEGACY_CONFIG))
+        or folder.is_relative_to(root / DEFAULT_CONFIG)
     ):
         raise InputError("existing config or decisions directory; refusing to overwrite")
     sources = [{"path": notes}]
@@ -39,23 +72,127 @@ def initialize(
         ):
             raise InputError("--adr-dir must be an existing directory separate from --notes")
         sources.append({"path": relative(adr), "format": "adr", "namespace": "ADR"})
-    roots: dict[str, str] = {}
-    for spec in targets or ["app=."]:
-        key, _, value = spec.partition("=")
-        key = identifier(key)
-        if key.casefold() in {item.casefold() for item in roots}:
-            raise InputError(f"duplicate target: {key}")
-        if value != "." and not under(root, relative(value)).is_dir():
-            raise InputError("target must be an existing directory or .")
-        roots[key] = value if value == "." else relative(value)
+    roots = target_roots(root, targets)
     data = {"version": 1, "name": scalar(name, "name"), "sources": sources, "targets": roots}
-    content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False), next(iter(roots))
+
+
+def initialize(
+    root: Path, name: str, notes: str, targets: list[str], adr: str | None, example: str | None
+) -> None:
+    root = root.resolve()
+    content, first = starter_config(root, name, notes, targets, adr)
+    config = root / DEFAULT_CONFIG
+    folder = under(root, notes)
     folder.mkdir(parents=True)
     if example:
         with (folder / "D-001.md").open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(example.replace("  app:", f"  {next(iter(roots))}:"))
+            stream.write(example.replace("  app:", f"  {first}:"))
     with config.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(content)
+
+
+class _PlannedWorkspace(Workspace):
+    """Expose an unwritten starter config and its empty notes directory to the real reader."""
+
+    def __init__(self, root: Path, config: str, notes: str):
+        super().__init__(root)
+        self.config = config
+        self.notes = notes
+
+    def text(self, name: str) -> str:
+        return self.config if name == DEFAULT_CONFIG else super().text(name)
+
+    def directory(self, name: str) -> bool:
+        return name == self.notes or super().directory(name)
+
+
+def plan_setup(
+    root: Path, name: str | None, notes: str | None, targets: list[str], adr: str | None
+) -> tuple[str, Catalog, dict[str, str]]:
+    if not root.is_dir() or root.is_symlink():
+        raise InputError("setup requires an existing project directory, not a symlink")
+    root = root.resolve()
+    if any(part.casefold() == ".git" for part in root.parts):
+        raise InputError("setup requires a project directory outside Git metadata")
+    if adr is not None:
+        adr = relative(adr.rstrip("/"))
+    if notes is not None:
+        notes = relative(notes.rstrip("/"))
+    workspace = Workspace(root)
+    filename = DEFAULT_CONFIG
+    if workspace.contains(filename):
+        catalog = Catalog.load(root / filename)
+        sources = list(source_specs(load_yaml(workspace.text(filename))))
+        if (
+            (name is not None and name != catalog.name)
+            or (targets and target_roots(root, targets) != catalog.targets)
+            or any(
+                path is not None
+                and not any(item["format"] == kind and item["path"] == path for item in sources)
+                for kind, path in (("native", notes), ("adr", adr))
+            )
+        ):
+            raise InputError("options do not match the existing configuration; review it manually")
+        return filename, catalog, {}
+
+    if notes is None and adr is None:
+        for candidate in ("docs/decisions", "docs/adr", "docs/adrs", "doc/adr", "adr", "adrs"):
+            if workspace.contains(candidate):
+                raise InputError(
+                    f"found {candidate}; inspect with 'lorevise inspect {candidate}' first, "
+                    f"then choose --adr-dir {candidate} or --notes NEW_DIRECTORY"
+                )
+    folder = notes or ("docs/lorevise" if adr else "docs/decisions")
+    for source in (folder, adr):
+        if source and source.split("/")[0].casefold() == ".lorevise":
+            raise InputError("decision sources must be separate from generated artifacts")
+    content, _ = starter_config(
+        root, name if name is not None else "Decision workspace", folder, targets, adr
+    )
+    catalog = Catalog.build(_PlannedWorkspace(root, content, folder), filename)
+    return filename, catalog, {f"{folder}/.gitkeep": "", filename: content}
+
+
+def create_setup_files(
+    root: Path,
+    files: dict[str, str],
+    preview: bool,
+    *,
+    confirm: Callable[[list[str]], None] | None = None,
+) -> list[str]:
+    """Preflight all destinations. On write failure undo only this invocation's creations."""
+    pending: dict[str, bytes] = {}
+    for name, text in files.items():
+        path = under(root, name)
+        for parent in path.relative_to(root).parents:
+            if (root / parent).exists() and not (root / parent).is_dir():
+                raise InputError(f"expected a directory: {parent}")
+        data = text.encode("utf-8")
+        if not path.exists():
+            pending[name] = data
+            continue
+        if not path.is_file() or path.stat().st_size != len(data) or path.read_bytes() != data:
+            hint = "review existing files first"
+            if name == ".lorevise/board.html":
+                hint = "check the file; refresh a generated snapshot with 'lorevise board --force'"
+            raise InputError(f"refusing to overwrite {name}; {hint}")
+    if not preview:
+        if confirm is not None:
+            confirm(list(pending))
+        with ExitStack() as rollback:
+            for name, data in pending.items():
+                path = under(root, name)
+                for parent in reversed(path.relative_to(root).parents):
+                    folder = root / parent
+                    if not folder.exists():
+                        folder.mkdir()
+                        rollback.callback(folder.rmdir)
+                with path.open("xb") as stream:
+                    rollback.callback(path.unlink)
+                    stream.write(data)
+            rollback.pop_all()
+    return list(pending)
 
 
 def create_proposal(

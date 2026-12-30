@@ -16,8 +16,8 @@ targets:
       result: passed
       report: result.txt
       environment: CPython 3.12 / example unit tests
-      observed: 2026-12-28
-      fingerprint: 723ed0da19ab19a9dae0e90ab7077de0b5e5f72bba1e80fdb97ca8bcd4b501f5
+      observed: 2026-12-30
+      fingerprint: 1e7afa73cce9b6f8abb9e135da2c6ec3873c962920e19a4afbe82b32f4250e53
   kiosk:
     state: located
     sources: [route.mjs]

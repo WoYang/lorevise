@@ -15,7 +15,7 @@ This is a sequence of acceptance gates, not a public release history. Check [cha
 | 0.5 | Behavioral contracts | Explain per-target gaps and mixed case outcomes for one behavior. |
 | 0.6 | Agent workflow | Compare an independent assessment with scoped history and test results; no automatic decisions. |
 | 0.7 | Adoption | Initialize a second workspace, write opt-in proposals, diagnose gaps, and remove the tool without losing records. |
-| 0.7.1 | Lorevise transition | Read legacy workspaces, preserve format-1 bindings and handoffs, and verify the renamed wheel and offline board. |
+| 0.7.1 | Focused change review | Expand required checks first, retain deferred matches and allow a complete handoff on request. |
 | 0.7.2 | Decision reader | Separate intent, rationale, implementation, relationships and evolution. Keep unindexed source opt-in. |
 | 0.7.3 | Explicit citations | Preview one or more selected records without including the catalog or treating history as a constraint. |
 | 0.7.4 | Proposal drafts | Round-trip new, reassessment and replacement drafts through the parser without changing effective decisions. |
@@ -25,7 +25,8 @@ This is a sequence of acceptance gates, not a public release history. Check [cha
 | 0.7.10–0.7.12 | Review and retest | Distinguish a missing check, review note, expired exception, recovery and recurrence across selected runs. |
 | 0.7.13 | Integrated acceptance | Exercise the [failure scenarios](docs/verification.md) without an assistant. Keep the seven views. Require human review of the proposed policy and CI before adoption. |
 | 0.7.14 | Continuous verification | [Rehearse trusted pushes](docs/continuous-verification.md), including failures, recovery, recurrence, missing history, PR isolation and stale deployment prevention. Local fixtures are not hosted acceptance. |
-| 0.8 | Field validation | [Compare Lorevise with plain ADRs](evaluation/README.md) without AI on authorized, independently graded tasks. Include upkeep and stop for new harmful misses. |
+| 0.7.15 | Guided project setup | [Preview and confirm setup](docs/releases/v0.7.15.md), leave existing ADRs untouched, and draft CI checks without activating them. Preserve non-interactive workflows. |
+| 0.8 | Field validation | [Compare Lorevise with plain ADRs](evaluation/README.md) without AI on authorized, independently graded tasks. Include upkeep and stop for new harmful misses. The optional [timing experiment](docs/decisions/23-review-timing.md) cannot satisfy this gate or change defaults. |
 | 0.9 | Release candidate | Test upgrades, backward compatibility, rollback, large inputs, packaging, supported platforms and distribution privacy. |
 | 1.0 | Stable interfaces | Require reproducible net benefit without lower quality in independent workspaces, documented support and migrations, and independent release review. |
 

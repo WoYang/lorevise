@@ -68,7 +68,7 @@ def test_focused_handoff_preserves_risk_and_expands_on_request(config, add, caps
     assert main([*args, "--json", "--full"]) == 0
     full = json.loads(capsys.readouterr().out)
     assert full["schema"] == 1
-    assert full["kind"] == focused["kind"] == "decisionkit.review-handoff"
+    assert full["kind"] == focused["kind"] == "lorevise.review-handoff"
     assert full["summary"] == focused["summary"] and not full["deferred"]
     assert len(full["constraints"]) == 6 and len(full["checks"]) == 4
     assert "Only in full report." in json.dumps(full)

@@ -1,10 +1,65 @@
-# Continuous verification in GitHub Actions
+# Continuous verification
+
+## Optional starters for GitHub Actions and GitLab CI
+
+**Review question:** did this change touch a declared implementation, remove an accepted obligation or leave a link broken? Start here for any project language. For actual test results, skip to the separate [single-target GitHub example](../examples/github-actions/ci.yml). Neither a successful starter job nor a green pipeline proves that a behavior passed.
+
+Use the [0.7.15 CLI](releases/v0.7.15.md) from a trusted project root. The pinned 0.7.14 wheel can **run the checks**, but cannot **generate the drafts**. See [setup](reference.md) for existing ADRs, targets and the local board. Keep the same setup options on reruns.
+
+```sh
+lorevise setup --ci github --ci gitlab --preview
+lorevise setup --ci github
+lorevise setup --ci gitlab
+```
+
+On first interactive setup you can also select no CI (the default), GitHub, GitLab or both. Explicit `--ci` skips prompts. The first command prints both complete YAML files without writes. The other commands perform normal setup and add local, Git-ignored drafts. Do not commit `.lorevise/`. Review the workspace, note paths and at least one real decision in a fresh checkout before enabling a job. No provider account, runner or network is needed to generate the drafts.
+
+**Evidence version boundary:** these starters pin the published 0.7.14 wheel. Manual bindings made with the 0.7.15 `lorevise/1` tag will be stale for that wheel, and conversely. If using 0.7.15 bindings, update the wheel filename check, URL and reviewed hash together before activation. Keep the same reviewed tool build for binding and validation. The starter jobs do not read captured case results. Do not change a digest or rebind a pass merely to clear a warning.
+
+| Provider | Local draft → reviewed destination | Events after activation | Comparison |
+| --- | --- | --- | --- |
+| GitHub | `.lorevise/ci/github.yml` → `.github/workflows/lorevise.yml` | Same-repository `pull_request`, manual `workflow_dispatch` | PR base against the checkout, normally the test merge commit |
+| GitLab | `.lorevise/ci/gitlab.yml` → `ci/lorevise.yml` plus a local include | Same-project `merge_request_event`, manual `web` pipeline | Pipeline base when available; otherwise the MR diff base for detached pipelines or the merge's first parent for merged results and trains |
+
+**Before activating either job:**
+
+1. Authorize a trusted, disposable Linux runner with Git and Python 3.12 on x86-64 or arm64. Review the pinned actions or container digest, full history cost, log access and network egress. Avoid privileged runners, credentials, untrusted changes to workflow files and secrets in environment variables. The same-project filter is not a trust guarantee. Protect CI and decision files separately.
+2. Set `LOREVISE_WHEEL_URL` as a **non-secret** Actions repository variable or GitLab project CI/CD variable available to the selected events. Use the direct HTTPS asset URL from the reviewed [0.7.14 release](releases/v0.7.14.md), not the release page, or mirror the exact bytes at a trusted HTTPS endpoint. It must end in `/lorevise-0.7.14-py3-none-any.whl` without credentials, query or fragment. A missing URL is an error. The job installs the wheel and PyYAML into a temporary environment with mandatory hashes and binary-only installs. For private networks, review an explicit internal `--index-url` for PyYAML too; isolated pip does not use the user's index settings. Update versions and hashes together, never disable verification.
+3. Optionally set `LOREVISE_RULES` to a reviewed repository-relative policy path such as `rules.yml`. An unset variable disables literal rules; a named but missing policy is an error. The starter never assumes a test runner, agent, target name or rules file. Review the [security boundaries](../SECURITY.md), including Git operations on trusted inputs.
+
+**GitHub.** Add the reviewed file as a separate workflow in a change request. If its destination already exists, merge deliberately or choose another unused workflow name. Keep `contents: read`, `persist-credentials: false` and `continue-on-error: true` during the trial. Manual dispatch requires the workflow on the default branch. Do not use a privileged PR trigger.
+
+**GitLab.** Add the reviewed job file and merge the entry below into the root `.gitlab-ci.yml` include list, not a second `include` key. Check that `lorevise-review` is unique and `test` is a valid stage; adapt the stage or runner tags to the project. The job uses `needs: []`, opts out of defaults and does not inherit top-level YAML variables. Check the final merged configuration for inherited scripts and access. Keep `allow_failure: true` during the trial.
+
+```yaml
+include:
+  - local: /ci/lorevise.yml
+```
+
+The root configuration itself must allow the selected pipelines. For MR pipelines, ensure a matching job `rules` or `workflow: rules` exists **directly in the root file**. The included job alone is not sufficient. Only in an otherwise empty GitLab project, the following root policy can accompany the include. Do not replace a project's existing event rules with it.
+
+```yaml
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+```
+
+### Read and validate a starter run
+
+- Check the logged checkout SHA. Manual runs report **snapshot only**: `doctor --strict` and `audit --strict` without a change comparison. A PR/MR also runs `review --base REF`, then uses its resolved merge base for `audit --since`. Missing comparison inputs must not be treated as a clean snapshot. No ordinary push or scheduled job is added.
+- The job prints counts, not decision text or raw JSON. It never uploads reports, opens a board, publishes a site, imports case history or runs project tests. Inspect the job even on a green pipeline: strict findings return 1 inside an advisory job. Invalid input, checkout failures, missing history or install errors mean **incomplete**, not approval. Unmapped paths need independent review.
+- Reproduce at the logged SHA in a clean trusted checkout with the same wheel. Run `lorevise doctor --strict`, `lorevise review --base BASE` and `lorevise audit --strict --since BASE`; add `--rules PATH` only when configured. Omit the review and `--since` for a manual snapshot. Use `lorevise board --since BASE` with the same rules for private inspection. Do not post raw findings in public logs.
+- Trial on fictional data: verify a manual snapshot, remove an accepted mapping on a PR/MR, observe a reduction and a nonzero job step without blocking other jobs, then restore the mapping. Confirm a missing base or invalid policy fails visibly. Check that no duplicate push job or uploaded artifact appears. Hosted acceptance is separate from local tests.
+- Only after reviewing noise, ownership and failure handling should the team remove `continue-on-error` or `allow_failure` and decide which checks to require. Do not require a job on events it skips. To withdraw, first release any required-check policy, then remove only the added workflow or job/include and unused variables. Restore prior event rules. Keep the records and the project's tests.
+
+## Lorevise's own GitHub Actions workflow
 
 Push a change or open a pull request. No local install, bot or model is required. Start in **Actions → Checks → Summary** for the tested commit. A green test job alone cannot answer which decision was checked or whether a failure returned.
 
-## Choose the right check
+### Choose the right check
 
-These tiers apply to Lorevise's own [Checks](../.github/workflows/ci.yml) workflow, not to the single-target example.
+These tiers apply to Lorevise's own [Checks](../.github/workflows/ci.yml) workflow, not to the starters or the single-target example.
 
 | Event | Checks | Evidence and publication |
 | --- | --- | --- |
@@ -64,7 +119,7 @@ Gaps do not settle an incident. A rule and a test remain separate checks. A clea
 - Only default-branch pushes upload a history artifact, including failures with a usable audit. Missing, corrupt or expired expected history produces `unavailable` and a nonzero, incomplete run. The current audit runs without a comparison and can seed a fresh window. Investigate the break; rerun after restoring the exact predecessor if possible. Without a usable current audit there is no new window. A skipped push, a partial rerun with a new attempt number or a rewritten branch may require a fresh baseline.
 - Reports and previews request 14 days of retention; history artifacts request 90 days. A carried observation can outlive its original artifact. Archive the original evidence separately when required. The window cannot prove what happened between samples, before its oldest sample, or in a different branch. The artifact digest checks transfer integrity, not the truth of the test or the trustworthiness of a maintainer.
 
-## Adopt in another project
+## Advanced GitHub example with JUnit and history
 
 Use the [single-target workflow](../examples/github-actions/ci.yml) as `.github/workflows/ci.yml` in a disposable project first. If that file exists, merge the job rather than replacing existing checks. The workflow path and the history name are part of the reader's trust policy; update both sides together. The template does not deploy Pages or require write permissions.
 

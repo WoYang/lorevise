@@ -12,7 +12,7 @@ from .adr import read_adrs, source_specs
 from .evidence import behavior_matrix, load_run, with_results
 from .model import Decision, Finding, InputError, Link, Observation, Record
 from .parse import identifier, load_yaml, mapping, parse_note, relative, scalar
-from .workspace import LEGACY_CONFIG, Workspace
+from .workspace import Workspace
 
 
 def canonical(value: Any) -> bytes:
@@ -65,7 +65,7 @@ def observe(
         if evidence:
             del declaration["cases"]
             del declaration["evidence"]["fingerprint"]
-        payload = ["decisionkit/1", intent, target, location, declaration, files]
+        payload = ["lorevise/1", intent, target, location, declaration, files]
         digest = hashlib.sha256(canonical(payload)).hexdigest()
     if evidence:
         if not evidence.fingerprint:
@@ -209,9 +209,7 @@ class Catalog:
                 observed = observe(workspace, note, target, targets[target], link, cache)
                 if revision and link.cases and observed.fingerprint:
                     if target not in runs:
-                        runs[target] = load_run(
-                            workspace.root, target, legacy=filename == LEGACY_CONFIG
-                        )
+                        runs[target] = load_run(workspace.root, target)
                     observed = with_results(observed, link.cases, key, revision, runs[target])
                 observations[target] = observed
                 status = observed.verification

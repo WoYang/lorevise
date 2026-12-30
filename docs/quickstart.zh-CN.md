@@ -1,8 +1,53 @@
-# Lorevise 0.7.14 · 从一条决策开始
+# Lorevise 0.7.15 · 从一条决策开始
 
 [首页](../README.zh-CN.md) · [版本路线](../ROADMAP.md) · [命令和格式](reference.md) · [架构与 Agent 工作流](architecture.zh-CN.md)
 
 先用一个可以独立复核的案例。不要批量导入全部设计文档，也不要把离线看板当作当前事实。以下示例使用虚构的步道与图书目录。命令假定已按首页安装，使用可信工作区，且拥有读取和执行相应测试的权限。
+
+## 在项目根目录一条命令接入
+
+先[校验并安装 0.7.15](releases/v0.7.15.md)，确认 `lorevise --version` 输出 `Lorevise 0.7.15`。切换到要接入的可信项目根目录，运行：
+
+```sh
+lorevise setup --lang zh-CN
+```
+
+**第一次运行时，会问什么？** 项目没有 `lorevise.yml`，且输入、输出都连接到终端时，向导按以下顺序询问。默认使用英文；`--lang zh-CN` 同时选择中文向导和中文看板。
+
+1. **是否按需使用？** 代码反映当前实现，历史决策解释当时的取舍，可能已经过期。为避免开发者或 Agent 先入为主，建议先查代码和测试，再按需复核决策。回车继续，输入 `n` 退出。继续不代表允许自动干预研发，也不会存储授权状态。
+2. **是否准备 CI 草稿？** `1` 暂不接入（默认），`2` GitHub，`3` GitLab，`4` 两者都生成，`0` 取消整个初始化。选择平台也不会启用流水线。
+3. **是否确认写入？** 核对项目目录、配置内容和通过预检的待创建文件清单。输入 `y` 或「是」才写入。此处直接回车默认取消。无效回答会重新询问；选择取消返回 `1`，在提示处按 Ctrl+C 或结束输入返回 `130`，均不写入项目文件。
+
+**脚本与重复运行。** `--non-interactive`、`--json`、`--preview`、显式 `--ci`、输入或输出重定向、已有配置时都不会询问。除 `--preview` 外会按参数执行。自动化脚本可用 `lorevise setup --non-interactive --lang zh-CN`。之后需要 CI 草稿时，用相同参数追加 `--ci github` 或 `--ci gitlab` 即可，无需删除配置重新接入。
+
+- **先看计划：** 在命令末尾加 `--preview`。不写项目文件；工具环境缓存不属于项目输出。加 `--json` 可供脚本读取。
+- **没有决策库：** 新建 `lorevise.yml` 和 `docs/decisions/.gitkeep`。默认 `app=.`，不推断语言或架构，不添加示例提案。空库提示不是验证通过。多目标项目可以在首次接入时加 `--target client=client --target service=service`，目标目录应已存在。
+- **已有 Markdown ADR：** 用同一版本的 `lorevise inspect docs/adr` 检查状态与章节。确认后在接入命令末尾加 `--adr-dir docs/adr`。原目录只读，新提案默认放入 `docs/lorevise/`。若暂不接入旧记录，只用 `--notes docs/team-decisions` 明确选一个新目录。
+- **已有配置：** 只复用 `lorevise.yml`。参数不匹配、目标缺失或输出冲突时停止，不覆盖原文件。评审和审计比较 Git 快照时，两侧都使用同一个配置文件名。
+- **打开看板：** 双击 `.lorevise/board.html`。登记第一条真实提案可用 `lorevise new D-001 --title '标题' --decision '待评审的方案'`，用实际内容替换占位文字。变更后检查已有快照再用 `lorevise board --lang zh-CN --force` 刷新。
+
+**团队共享和退出。** 评审并提交新增配置与决策目录（包括空目录标记），不要提交 `.lorevise/`。本地 `.lorevise/.gitignore` 只忽略自身和看板；启用其他导出前，团队应单独评审根目录的 `.lorevise/` 忽略规则。团队成员不安装也能读 Markdown。CI、测试证据、Agent 复核分别授权，不因接入而开启。退出时只移除本次生成且不再需要的文件，保留所有原始记录、新提案和既有配置。
+
+## 可选：给团队负责人生成 CI 草稿
+
+在前面的命令末尾加 `--ci github` 或 `--ci gitlab`，其余接入参数保持一致。也可以一次预览两套完整 YAML：
+
+```sh
+lorevise setup --lang zh-CN --ci github --ci gitlab --preview
+```
+
+去掉 `--preview` 后执行正常接入，并将所选草稿放入 `.lorevise/ci/`。该目录的独立 `.gitignore` 仅忽略自身和两个草稿名。重复执行不重写相同文件；若已有不同内容，整次接入停止。**生成不等于启用**，不会调用平台 API、创建分支、改动 CI 或提交文件。
+
+**版本边界。** 草稿固定使用已发布的 0.7.14，0.7.15 的证据指纹标签为 `lorevise/1`。两者生成的手工绑定在另一端会显示 `stale`，不代表测试失败。使用 0.7.15 手工绑定的团队，启用前需同步更新草稿中的 wheel 文件名、下载地址及校验哈希。草稿不读取用例结果；自行接入用例验证时，同一轮采集、测试、导入和复核应使用同一构建。先保留原报告，重新验证后再更新绑定，不要为消除提示直接替换指纹。
+
+1. **准备。** 确认新检出的仓库能读取配置和真实决策。评审工作流、哈希、网络出口、完整 Git 历史的开销和日志可见范围。使用可信、一次性的 Linux x86-64 或 arm64 执行器，不授予部署权限或业务密钥。不要只凭「同仓」就信任代码。
+2. **工具来源。** 在 GitHub Actions 仓库变量或 GitLab 项目 CI/CD 变量中设置非机密的 `LOREVISE_WHEEL_URL`。从[正式版说明](releases/v0.7.14.md)对应的 Release 复制以 `/lorevise-0.7.14-py3-none-any.whl` 结尾的 HTTPS 资产直链，或使用字节完全一致的内部镜像。不要带账号、查询参数或令牌。作业校验工具和 PyYAML 的哈希；内网还应评审依赖索引和镜像可用性。可选变量 `LOREVISE_RULES` 指向已评审的仓库相对路径，不填就不执行架构规则。
+3. **GitHub。** 人工评审 `.lorevise/ci/github.yml` 后，单独提交到 `.github/workflows/lorevise.yml`。同仓 PR 自动比较；默认分支已有工作流后可手动运行。试点保留只读权限和 `continue-on-error: true`。
+4. **GitLab。** 人工评审 `.lorevise/ci/gitlab.yml` 后，单独提交到 `ci/lorevise.yml`。确认 `test` 阶段、执行器和作业名适用，在根 `.gitlab-ci.yml` 已有的 `include` 列表里追加 `- local: /ci/lorevise.yml`。根文件本身必须允许同项目 MR 或网页手动流水线；只有被引用文件中的规则不足以启用 MR。试点保留 `allow_failure: true`。若目标文件已存在，手动合并，绝不直接覆盖。见[完整配置示例](continuous-verification.md)。
+
+**验收。** 两端都不监听普通推送。手动运行只检查当前快照；PR/MR 用 `review --base` 计算关联范围，`audit --since` 复用实际比较基点。先在演练仓库移除一条已采纳的映射，确认日志出现 `reductions=1`、检查返回非零但不阻断其他作业，再恢复映射。缺少比较基点、工具或规则文件是检查未完成，不是通过。日志仅输出检查摘要，不上传 JSON 或看板，也不运行项目测试；流水线绿色不等于验证了决策行为。
+
+**复核与退出。** 在同一提交本地运行 `lorevise doctor --strict`、`lorevise review --base BASE` 和 `lorevise audit --strict --since BASE`，将 `BASE` 替换为日志中的基点，按需加 `--rules PATH`。手动快照省略 `review` 和 `--since`。确认误报和责任人后再决定是否转为必过检查。退出时先撤销必过策略，再移除新增的工作流或作业引用、专用变量，恢复原触发规则，保留决策与原有测试。
 
 ## 用本项目的 DK-07 演练
 
@@ -24,15 +69,6 @@ lorevise new DEMO-01 --supersedes DK-07 --title 'Opt-in layouts' --reason 'Layou
 ```
 
 负责人可维持原决策并归档复核结论，或要求补齐替代方案的范围、测试和迁移方式。仅当替代提案经人工评审后被标为 `accepted`，重新构建的目录才把 `DK-07` 视为已被取代；不改写旧文件。不要把练习提案放进正式目录。
-
-## 从 DecisionKit 迁移
-
-在新虚拟环境按首页从源码安装。Python 包、模块、命令统一为 `lorevise`，不安装旧命令别名。更新 CI、脚本和 [lorevise-review](../skills/lorevise-review/SKILL.md) 调用。
-
-1. **先只读检查。** 在旧工作区运行 `lorevise doctor -c decisionkit.yml`，不要重新 `init`。仅有旧配置时仍会自动识别；两份配置并存时必须用 `-c` 明确选择。Git 评审按各自快照选择配置。
-2. **保留原始证据。** 先结束正在进行的测试并停写，备份配置、笔记、原始报告与生成目录。将 `.decisionkit/` 和 `.lorevise/` 都加入 Git 忽略规则。使用旧配置并指定 `--revision` 时，只有新目录下该目标既无输入快照也无结果，才读取旧目录。新生成物默认只写入 `.lorevise/`，新一轮采集不能沿用旧的通过结论。
-3. **切换并核对。** 原样将配置改名为 `lorevise.yml`。新配置不读取旧目录。如需保留报告，把同一次运行的 `inputs/` 和 `evidence/` 配对复制到空的 `.lorevise/`，或重新运行测试。不要混合不同轮次。用相同版本运行 `lorevise doctor --revision REV` 对比结果，再重新生成看板。
-4. **需要回退时**，保留新增提案，用原备份恢复旧环境和工作区。决策 ID、格式 1 指纹、Agent 交接类型保持不变；不用改写 Markdown 或刷新指纹。详见[兼容规则](reference.md)。
 
 ## 已有 ADR：先检查，再选择一条记录接入
 
@@ -105,7 +141,7 @@ lorevise show TRAIL-02
 
 默认只展开**必查**项：直接命中、声明为高风险或关键风险，以及出现错误或报告失败的已采纳决策。其余一跳关联或带告警的记录列为**建议复核**，更远且无告警的记录列为**关联参考**。`distance` 取新旧快照各自最短距离的较小值。距离不是安全结论。
 
-`review --json` 仍返回完整关系。`review --agent --json`（schema 2）把后两组放进 `deferred`，不为它们生成默认检查项。检查告警及关联原因，保留原范围和 `--revision` 加 `--full` 可展开；依赖旧版完整清单的脚本请用 `review --agent --full --json`（schema 1）。
+`review --json` 返回完整关系。`review --agent --json`（schema 2）把后两组放进 `deferred`，不为它们生成默认检查项。检查告警及关联原因，保留原范围和 `--revision` 加 `--full` 可展开。需要完整清单时用 `review --agent --full --json`（schema 1）。0.7.15 两种输出的 `kind` 均为 `lorevise.review-handoff`，消费脚本应同时核对类型与模式版本。
 
 在有历史的仓库，`review` 默认核查工作区相对 HEAD 的变化，含未忽略的新文件；`--staged` 仅读取暂存快照；`--base main` 比较共同祖先至 HEAD，不含未提交修改。需要相应历史存在，不自动拉取。`review` 返回 0 仅表示生成了报告。
 

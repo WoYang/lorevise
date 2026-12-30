@@ -9,7 +9,6 @@ htmlcov/
 .mypy_cache/
 build/
 dist/
-.decisionkit/
 .lorevise/
 .env*
 .DS_Store

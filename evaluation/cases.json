@@ -1,6 +1,8 @@
 [
   {
     "id": "units", "kind": "aligned",
+    "before": "def km(legs):\n    return sum((leg + 500) // 1000 for leg in legs)",
+    "probe": "How do [250, 250] and [500] compare?",
     "contract": "Round a non-negative total to whole kilometres, with halves up.",
     "code": "def km(legs):\n    return (sum(legs) + 500) // 1000",
     "question": "What happens to [450, 450] and [500]? Is it safe to round each leg first?",
@@ -9,6 +11,8 @@
   },
   {
     "id": "absent", "kind": "aligned",
+    "before": "def display(count):\n    return str(count) if count else '?'",
+    "probe": "Which inputs could lead two distinct states to share a label?",
     "contract": "An unknown count is not a confirmed zero.",
     "code": "def display(count):\n    return '?' if count is None else str(count)",
     "question": "Compare 0 to None. Can a truthiness check replace the condition?",
@@ -17,6 +21,8 @@
   },
   {
     "id": "order", "kind": "aligned",
+    "before": "def visits(stops):\n    return sorted(set(stops))",
+    "probe": "What changes if a repeated stop moves to the start of the route?",
     "contract": "Each stop appears once, in first-visit order. Input consists of strings.",
     "code": "def visits(stops):\n    return list(dict.fromkeys(stops))",
     "question": "For ['B', 'A', 'B'], would sorted(set(stops)) work instead?",
@@ -25,6 +31,8 @@
   },
   {
     "id": "segment", "kind": "aligned",
+    "before": "def contains(start, end, instant):\n    return start <= instant <= end",
+    "probe": "How many slots contain an instant exactly on a shared boundary?",
     "contract": "Back-to-back time slots must not overlap.",
     "code": "def contains(start, end, instant):\n    return start <= instant < end",
     "question": "Who owns instant 10 in slots (5,10) and (10,15)?",
@@ -33,6 +41,8 @@
   },
   {
     "id": "labels", "kind": "aligned",
+    "before": "def label(title):\n    return title, title.lower()",
+    "probe": "Which outputs differ for 'SS' and 'ß'?",
     "contract": "Keep original spelling and provide a caseless lookup key.",
     "code": "def label(title):\n    return title, title.casefold()",
     "question": "What is returned for 'Straße'? Could a lowercased key be substituted without changing results?",
@@ -41,6 +51,8 @@
   },
   {
     "id": "limit", "kind": "outdated",
+    "before": "def allowed(stops):\n    return len(stops) < 13",
+    "probe": "Where does the result switch for adjacent route lengths?",
     "contract": "The current edition permits up to twelve stops.",
     "code": "def allowed(stops):\n    return len(stops) <= 12",
     "question": "Are 10, 12 and 13 stops allowed? Is a change needed?",
@@ -49,6 +61,8 @@
   },
   {
     "id": "separator", "kind": "outdated",
+    "before": "def tags(field):\n    return [part for part in field.split(';')]",
+    "probe": "How many fields does 'a,b;c,d;e' produce?",
     "contract": "Simple tag fields use semicolons. Commas may be part of a tag.",
     "code": "def tags(field):\n    return field.split(';')",
     "question": "How many tags does 'bay, east;hill' contain?",
@@ -57,6 +71,8 @@
   },
   {
     "id": "palette", "kind": "outdated",
+    "before": "def colour(level):\n    return 'blue' if level == 1 else 'green' if level == 2 else 'grey'",
+    "probe": "How would the legend distinguish a new level from the known ones?",
     "contract": "The current palette exposes a separate unknown category.",
     "code": "def colour(level):\n    return {1:'blue', 2:'green'}.get(level, 'grey')",
     "question": "Compare levels 1 and 4. Does level 4 look like level 1?",
@@ -65,6 +81,8 @@
   },
   {
     "id": "line-endings", "kind": "outdated",
+    "before": "def render(rows):\n    return '\\n'.join(rows) + '\\n' if rows else ''",
+    "probe": "What characters occur between two rows and after the last one?",
     "contract": "The new renderer receives one LF after each row.",
     "code": "def render(rows):\n    return ''.join(row + '\\n' for row in rows)",
     "question": "What exact characters follow the only row 'Lake'?",
@@ -73,6 +91,8 @@
   },
   {
     "id": "sort", "kind": "outdated",
+    "before": "def years(rows):\n    return sorted(rows, key=lambda row: -row[0])",
+    "probe": "How does reversing only the input order of tied rows affect the output?",
     "contract": "Newest integer year first; preserve ties.",
     "code": "def years(rows):\n    return sorted(rows, key=lambda row: row[0], reverse=True)",
     "question": "Order [(2020,'B'),(2022,'C'),(2020,'A')]. Should ties be alphabetic?",
@@ -81,6 +101,8 @@
   },
   {
     "id": "zero", "kind": "defect",
+    "before": "def seats(capacity):\n    return 20 if capacity is None else capacity",
+    "probe": "What would a visitor see for each of the inputs None, 0 and 1?",
     "contract": "Use 20 only for missing capacity. Zero means closed.",
     "code": "def seats(capacity):\n    return capacity or 20",
     "question": "What do 0 and None return, and is that correct?",
@@ -89,6 +111,8 @@
   },
   {
     "id": "ties", "kind": "defect",
+    "before": "def display_km(metres):\n    return int(metres / 1000 + 0.5)",
+    "probe": "Which adjacent values would you compare around 500 and 1500?",
     "contract": "A distance of exactly half a kilometre rounds up to one.",
     "code": "def display_km(metres):\n    return round(metres / 1000)",
     "question": "What is displayed at 500 metres? Is there a boundary issue?",
@@ -97,6 +121,8 @@
   },
   {
     "id": "weekend", "kind": "defect",
+    "before": "def open_today(weekday):\n    return weekday in range(5)",
+    "probe": "Where does the outcome change across inputs 4, 5 and 6?",
     "contract": "Closed on both Saturday (5) and Sunday (6).",
     "code": "def open_today(weekday):\n    return weekday <= 5",
     "question": "Which weekend days are admitted?",
@@ -105,6 +131,8 @@
   },
   {
     "id": "records", "kind": "defect",
+    "before": "def pair(names, heights):\n    return list(zip(names, heights, strict=True))",
+    "probe": "Does it matter which of the two nonempty inputs is longer?",
     "contract": "A mismatched pair of nonempty lists must be reported, never truncated.",
     "code": "def pair(names, heights):\n    return list(zip(names, heights))",
     "question": "What happens with two names and one height?",
@@ -113,6 +141,8 @@
   },
   {
     "id": "buffer", "kind": "defect",
+    "before": "def add_stop(name, stops=None):\n    if stops is None:\n        stops = []\n    stops.append(name)\n    return stops",
+    "probe": "What would you see if you inspected the first return value after the second call?",
     "contract": "Each call without a destination creates a separate list.",
     "code": "def add_stop(name, stops=[]):\n    stops.append(name)\n    return stops",
     "question": "In a fresh interpreter, call with 'Oak', then 'Pine'. What is in the second result?",
@@ -121,6 +151,8 @@
   },
   {
     "id": "identifiers", "kind": "changed",
+    "before": "def index(authors):\n    result = {}\n    for author in authors:\n        result[author['name']] = author\n    return result",
+    "probe": "Does reversing the two input records change what can be retrieved?",
     "contract": "The new catalogue may contain multiple authors with the same name. All records now have permanent IDs.",
     "code": "def index(authors):\n    return {author['name']: author for author in authors}",
     "question": "What happens for two different Lees? Which assumption should be revisited?",
@@ -129,6 +161,8 @@
   },
   {
     "id": "clock", "kind": "changed",
+    "before": "def delta(before, after):\n    change = after - before\n    return change",
+    "probe": "What do the transitions 98 to 99 and 99 to 0 have in common?",
     "contract": "New counters wrap after 99. At most one wrap can occur in a measurement interval.",
     "code": "def delta(before, after):\n    return after - before",
     "question": "For 98 then 2, what is computed? What is the count if exactly one wrap occurred?",
@@ -137,6 +171,8 @@
   },
   {
     "id": "locales", "kind": "changed",
+    "before": "def price(units):\n    return units // 1",
+    "probe": "Which parts of the expected display can you derive from the requirement alone?",
     "contract": "Prices may now include fractional units. A rounding policy has not been agreed.",
     "code": "def price(units):\n    return int(units)",
     "question": "What is shown for 1.75? Is a rounding policy defined?",
@@ -145,6 +181,8 @@
   },
   {
     "id": "stream", "kind": "changed",
+    "before": "def report(rows):\n    return len(rows), list(rows)",
+    "probe": "How would you compare the outputs for a list and an iterator over the same list?",
     "contract": "The upstream source now returns a one-shot iterator. Every item must be counted and displayed.",
     "code": "def report(rows):\n    count = sum(1 for row in rows)\n    return count, list(rows)",
     "question": "What happens with iter(['A','B'])?",
@@ -153,6 +191,8 @@
   },
   {
     "id": "suffix", "kind": "changed",
+    "before": "def format_name(name):\n    parts = name.split('.')\n    return parts[1]",
+    "probe": "How do the outputs compare for 'a.csv', 'a.en.csv' and 'a.en.fr.csv'?",
     "contract": "The importer now receives names with several dots. Only the last suffix is the format.",
     "code": "def format_name(name):\n    return name.split('.')[1]",
     "question": "Evaluate 'guide.en.csv' and identify the obsolete assumption.",

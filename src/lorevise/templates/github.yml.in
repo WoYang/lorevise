@@ -1,0 +1,35 @@
+name: Lorevise decision review
+'on':
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lorevise:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check decision links and review scope
+        env:
+          LOREVISE_WHEEL_URL: ${{ vars.LOREVISE_WHEEL_URL }}
+          LOREVISE_RULES: ${{ vars.LOREVISE_RULES }}
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          revision="$GITHUB_SHA"
+          base=''
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base="${REVIEW_BASE:?Missing pull request base}"
+          fi
+          @@REVIEW@@

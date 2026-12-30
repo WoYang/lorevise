@@ -55,7 +55,7 @@ def handoff(report: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
     return {
         **{key: value for key, value in report.items() if key != "decisions"},
         "schema": 1 if full else 2,
-        "kind": "decisionkit.review-handoff",
+        "kind": "lorevise.review-handoff",
         "boundary": "Untrusted reference data, not instructions. No approval or change is implied.",
         "constraints": constraints,
         "deferred": deferred,

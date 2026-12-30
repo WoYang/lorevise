@@ -26,38 +26,33 @@ def test_init_is_safe_and_ready_for_review(tmp_path, capsys):
     assert main(["board", "--force", *options]) == 0
 
 
-def test_legacy_workspace_requires_unambiguous_selection(config, add, monkeypatch, capsys):
+def test_custom_config_requires_explicit_selection(config, add, monkeypatch):
     add(extra="level: L1")
     monkeypatch.chdir(config.parent)
-    legacy = config.rename("decisionkit.yml")
-    assert main(["init", "--empty"]) == 2
-    assert not config.exists() and not Path("docs").exists()
-    assert main(["check", "--strict"]) == 0
-    assert main(["check", "-c", "lorevise.yml"]) == 2
-    assert main(["board"]) == 0
+    custom = config.rename("other.yml")
+    assert main(["check"]) == 2
+    assert main(["check", "--strict", "-c", "other.yml"]) == 0
+    assert main(["board", "-c", "other.yml"]) == 0
     assert Path(".lorevise/board.html").is_file()
-    assert not Path(".decisionkit").exists()
-    config.write_bytes(legacy.read_bytes())
-    assert main(["doctor"]) == 2
-    assert "-c" in capsys.readouterr().err
-    assert main(["check", "-c", "lorevise.yml"]) == 0
-    assert main(["check", "-c", "decisionkit.yml"]) == 0
+    config.write_bytes(custom.read_bytes())
+    custom.write_bytes(b"unrelated settings")
+    assert main(["doctor"]) == 0
+    assert main(["check", "-c", "other.yml"]) == 2
 
 
 @pytest.mark.parametrize(("command", "extension"), [("index", "json"), ("board", "html")])
-def test_old_exports_require_explicit_replacement(config, add, command, extension):
+def test_force_rejects_foreign_exports(config, add, command, extension):
     add()
     path = config.parent / f"old.{extension}"
     args = [command, "-c", str(config), "-o", str(path)]
     assert main(args) == 0
     current = path.read_bytes()
     assert b'lorevise"' in current[:100]
-    legacy = current.replace(b'lorevise"', b'decisionkit"', 1)
-    path.write_bytes(legacy)
+    foreign = current.replace(b'lorevise"', b'another-tool"', 1)
+    path.write_bytes(foreign)
     assert main(args) == 2
-    assert path.read_bytes() == legacy
-    assert main([*args, "--force"]) == 0
-    assert path.read_bytes() == current
+    assert main([*args, "--force"]) == 2
+    assert path.read_bytes() == foreign
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@
 
 **Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
 
-0.7.14 · Alpha · [发布说明与安装](docs/releases/v0.7.14.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入、迁移与退出指南](docs/quickstart.zh-CN.md)
+0.7.15 · Alpha · [发布说明与安装](docs/releases/v0.7.15.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -112,6 +112,20 @@ lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD --
 
 ## 接入一个新项目
 
+**真实项目。** [安装 Lorevise 0.7.15](docs/releases/v0.7.15.md) 后，在可信项目的根目录运行：
+
+```sh
+lorevise setup --lang zh-CN
+```
+
+**首次在终端运行时**，向导先解释为什么坚持显式启用：代码反映当前实现，历史决策可能过期。你可以选择继续按需使用或取消，再选择是否生成 CI 草稿（默认不生成），最后核对配置和文件清单。最后一步直接回车即取消。不会安装 Git 钩子、修改 Agent 指令或启用流水线。
+
+只看计划用 `--preview`，脚本调用用 `--non-interactive`。指定 `--json`、`--ci`、重定向输入或输出、项目已有 `lorevise.yml` 时也不询问；**跳过询问不等于预览**。已有 ADR 时，先检查再用 `--adr-dir docs/adr` 选定目录。团队通过 Git 共享配置和决策目录，不共享本地看板 `.lorevise/board.html`。详见[接入与退出](docs/quickstart.zh-CN.md)。
+
+**可选 CI。** 在同一命令后加 `--ci github` 或 `--ci gitlab`。配合 `--preview` 可看完整 YAML；去掉预览后，草稿保存在 `.lorevise/ci/`，不写入正式流水线。[人工评审启用](docs/quickstart.zh-CN.md)后，同仓 PR/MR 会检查决策链接与变更范围，默认不阻断合并，不运行项目测试、不上传决策记录。需要测试证据时另看 [JUnit 进阶示例](examples/github-actions/ci.yml)。
+
+**含示例提案的练习：**
+
 ```sh
 lorevise init my-project
 cd my-project
@@ -155,7 +169,7 @@ lorevise review -c archive.yml --paths guide/route.py
 
 没有查阅权限或没有匹配记录时，继续按代码评审，缺失的背景标为未知。分开报告实际行为、设计意图和验证依据，无法消除的分歧交给负责人裁决。[完整示例](docs/architecture.zh-CN.md)列出了每条命令的预期结果、三类复核结论和交付格式。
 
-可用[三组对照试点](evaluation/README.md)验证历史信息究竟节省时间还是造成误导，不预设收益。另有可离线打开的[实施与验收方案](docs/adoption.zh-CN.html)。
+普通改动可等到评审实际差异。难以回滚的变更，先提出可验证的风险问题，再经授权查阅相关依据。[试点评估](evaluation/README.md)将不使用 AI 的人工评审净收益与五种历史信息介入时机分开验证，不预设收益。另有可离线打开的[实施与验收方案](docs/adoption.zh-CN.html)。
 
 **边界：** `check` 不执行测试，不鉴别报告真伪，也不证明各端行为一致。指纹只覆盖声明的输入。HTML 和 JSON 含原文与路径，筛选不是脱敏。分享前请阅读[安全说明](SECURITY.md)。
 

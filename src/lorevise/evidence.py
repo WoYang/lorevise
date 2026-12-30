@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 LIMIT = 8 * 1024 * 1024
 GENERATOR = "lorevise"
-READABLE_GENERATORS = (GENERATOR, "decisionkit")
 RESULTS = ("failed", "blocked", "unknown", "skipped", "passed")
 
 
@@ -108,9 +107,8 @@ def checksum(data: dict[str, Any]) -> str:
     ).hexdigest()
 
 
-def location(root: Path, kind: str, target: str, *, legacy: bool = False) -> Path:
-    directory = ".decisionkit" if legacy else ".lorevise"
-    return under(root, f"{directory}/{kind}/{identifier(target)}.json")
+def location(root: Path, kind: str, target: str) -> Path:
+    return under(root, f".lorevise/{kind}/{identifier(target)}.json")
 
 
 def read_bundle(path: Path, kind: str, target: str) -> dict[str, Any]:
@@ -118,7 +116,7 @@ def read_bundle(path: Path, kind: str, target: str) -> dict[str, Any]:
     if data.pop("checksum", None) != checksum(data):
         raise InputError("evidence integrity check failed")
     if (
-        data.get("generator") not in READABLE_GENERATORS
+        data.get("generator") != GENERATOR
         or data.get("schema") != 1
         or data.get("kind") != kind
         or data.get("target") != target
@@ -204,12 +202,9 @@ def prepare_bundle(
     return path, text
 
 
-def load_run(root: Path, target: str, *, legacy: bool = False) -> dict[str, Any]:
+def load_run(root: Path, target: str) -> dict[str, Any]:
     path = location(root, "evidence", target)
     capture = location(root, "inputs", target)
-    if legacy and not path.exists() and not capture.exists():
-        path = location(root, "evidence", target, legacy=True)
-        capture = location(root, "inputs", target, legacy=True)
     if not path.exists():
         return {}
     data = read_bundle(path, "evidence", target)

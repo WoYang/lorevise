@@ -10,7 +10,7 @@ from lorevise.parse import load_yaml, parse_note, read_text, relative
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_bundled_targets_and_legacy():
+def test_bundled_targets_and_adr_archive():
     trails = Catalog.load(ROOT / "examples/trails/lorevise.yml")
     assert len(trails.records) == 6
     assert trails.get("TRAIL-02").observations["guide"].verification == "reported-passed"

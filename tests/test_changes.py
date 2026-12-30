@@ -89,23 +89,28 @@ def test_rename_reads_index_and_old_links_not_dirty_notes(config, repo, review):
     assert result["unmapped"] == ["app/new name.py"]
 
 
-def test_config_rename_preserves_both_review_snapshots(config, repo, monkeypatch, capsys):
+def test_selected_config_applies_to_both_review_snapshots(config, repo, monkeypatch, capsys):
     monkeypatch.chdir(config.parent)
-    repo("mv", "lorevise.yml", "decisionkit.yml")
-    repo("commit", "-qm", "legacy workspace")
+    custom = config.parent / "custom.yml"
+    custom.write_bytes(config.read_bytes())
+    config.write_bytes(b"not the selected config")
+    repo("add", "--", config.name, custom.name)
+    repo("commit", "-qm", "select a separate configuration")
     base = repo("rev-parse", "HEAD")
-    repo("mv", "decisionkit.yml", "lorevise.yml")
-    config.rename("decisionkit.yml")
-    assert main(["review", "--staged", "--json"]) == 0
+    custom.write_text(custom.read_text().replace("Studio", "Gallery"))
+    repo("add", "--", custom.name)
+    custom.write_bytes(b"unrelated working copy")
+    args = ["review", "-c", custom.name, "--json"]
+    assert main([*args, "--staged"]) == 0
     staged = json.loads(capsys.readouterr().out)
-    repo("commit", "-qm", "rename configuration")
-    assert main(["review", "--base", base, "--json"]) == 0
+    repo("commit", "-qm", "update project name")
+    assert main([*args, "--base", base]) == 0
     for result in (staged, json.loads(capsys.readouterr().out)):
         assert not result["unmapped"]
         assert {row["id"] for row in result["decisions"]} == {"A", "B", "C"}
         for row in result["decisions"]:
             assert row["previous_status"] == row["status"]
-            assert row["paths"] == ["decisionkit.yml", "lorevise.yml"]
+            assert row["paths"] == [custom.name]
 
 
 def test_base_keeps_deleted_note_and_uses_head(repo, review, config):

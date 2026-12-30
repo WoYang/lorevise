@@ -28,6 +28,8 @@ The core review must work without AI: find the applicable decision, inspect the 
 
 Models may help find a record, draft a proposal or suggest a counterexample. Their output cannot substitute for the team's approval or a test run. A model's verdict alone must never block a merge. The team decides whether to accept, revise or retire a decision and whether the evidence is sufficient.
 
+**Protect the first assessment.** Keep current requirements, mandatory project rules and evidence visible from the start. Do not automatically insert historical conclusions into the task. A reviewer can raise a boundary question before opening an old answer. [Testing when to consult history](decisions/23-review-timing.md) is separate from measuring the value of the tool itself.
+
 ## Five questions for a proposed feature
 
 1. **Decision focus.** Which decision can a reviewer record, trace, check or revisit more effectively?

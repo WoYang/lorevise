@@ -75,36 +75,30 @@ def report(config, result="passed", **overrides):
     (config.parent / "report.json").write_text(json.dumps(data))
 
 
-def test_legacy_bundles_are_read_only_and_never_mask_a_new_capture(config, case):
+def test_evidence_requires_local_directory_and_own_generator(config, case):
     capture = ["capture", "app", "--environment", "CI", *case]
     assert main(capture) == 0
     report(config)
     assert main(["ingest", "app", "report.json", *case]) == 0
     current = config.parent / ".lorevise"
-    old = current.rename(config.parent / ".decisionkit")
-    for path in old.glob("*/*.json"):
-        saved = json.loads(path.read_bytes())
+    archived = current.rename(config.parent / "archive")
+    assert Catalog.load(config, "build-1").get("A").observations["app"].verification == "unknown"
+    archived.rename(current)
+    observed = Catalog.load(config, "build-1").get("A").observations["app"]
+    assert observed.verification == "reported-passed"
+    assert observed.run["path"] == ".lorevise/evidence/app.json"
+    for kind in ("inputs", "evidence"):
+        path = current / kind / "app.json"
+        original = path.read_bytes()
+        saved = json.loads(original)
         assert saved["generator"] == "lorevise"
         saved.pop("checksum")
-        saved["generator"] = "decisionkit"
+        saved["generator"] = "another-tool"
         saved["checksum"] = checksum(saved)
-        path.write_text(json.dumps(saved, indent=2))
-    before = {path: path.read_bytes() for path in old.glob("*/*.json")}
-    assert Catalog.load(config, "build-1").get("A").observations["app"].verification == "unknown"
-    legacy = config.rename(config.parent / "decisionkit.yml")
-    observed = Catalog.load(legacy, "build-1").get("A").observations["app"]
-    assert observed.verification == "reported-passed"
-    assert observed.run["path"] == ".decisionkit/evidence/app.json"
-    assert not current.exists()
-    assert main([*capture[:-1], str(legacy)]) == 0
-    assert Catalog.load(legacy, "build-1").get("A").observations["app"].verification == "unknown"
-    assert before == {path: path.read_bytes() for path in old.glob("*/*.json")}
-    shutil.copytree(old, current, dirs_exist_ok=True)
-    legacy.rename(config)
-    assert (
-        Catalog.load(config, "build-1").get("A").observations["app"].verification
-        == "reported-passed"
-    )
+        path.write_text(json.dumps(saved))
+        with pytest.raises(InputError, match="unexpected artifact"):
+            Catalog.load(config, "build-1")
+        path.write_bytes(original)
     (current / "evidence/app.json").write_text("{}")
     with pytest.raises(InputError, match="integrity"):
         Catalog.load(config, "build-1")
@@ -132,7 +126,7 @@ def test_real_js_failure_maps_only_one_case(tmp_path, capsys):
     root = shutil.copytree(
         Path(__file__).resolve().parents[1] / "examples/trails",
         tmp_path / "trails",
-        ignore=shutil.ignore_patterns(".lorevise", ".decisionkit"),
+        ignore=shutil.ignore_patterns(".lorevise"),
     )
     source = root / "kiosk/route.mjs"
     source.write_text(source.read_text().replace("+ 500", "+ 499"))

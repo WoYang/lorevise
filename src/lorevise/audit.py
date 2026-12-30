@@ -10,7 +10,7 @@ from .model import Finding, InputError
 from .parse import scalar
 from .rules import check_rules, parse_rules
 from .verification import verification
-from .workspace import DEFAULT_CONFIG, LEGACY_CONFIG, GitTree, Workspace, git
+from .workspace import DEFAULT_CONFIG, GitTree, Workspace, git
 
 NEXT_STEP = {
     "open-proposal": "Review the rationale before accepting or rejecting the proposal.",
@@ -85,8 +85,6 @@ def audit(
             for path in item["paths"]
         }
         tree = GitTree(root, before)
-        if not tree.contains(filename) and filename in (DEFAULT_CONFIG, LEGACY_CONFIG):
-            filename = tree.config_name()
         if tree.contains(filename):
             baseline = Catalog.build(tree, filename, allow_deleted=True)
             for issue in reductions(baseline, catalog):

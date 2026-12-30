@@ -11,9 +11,7 @@ from lorevise.cli import main
 @pytest.fixture
 def trails(tmp_path):
     source = Path(__file__).resolve().parents[1] / "examples/trails"
-    root = shutil.copytree(
-        source, tmp_path / "trails", ignore=shutil.ignore_patterns(".lorevise", ".decisionkit")
-    )
+    root = shutil.copytree(source, tmp_path / "trails", ignore=shutil.ignore_patterns(".lorevise"))
     return root / "lorevise.yml"
 
 
