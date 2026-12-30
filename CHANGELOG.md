@@ -4,6 +4,7 @@
 
 [Release notes and upgrade guidance · 发布说明与升级指南](docs/releases/v0.7.14.md)
 
+- Separate branch scope checks from full PR evidence. Reserve macOS for new stable release tags matching the package version, after Linux, Windows, review and build checks pass. See [LV-08](docs/decisions/22-tiered-ci.md).
 - Add a [continuous verification adapter](docs/continuous-verification.md) and a single-target Actions example. Distinguish first, new and persistent failures from revalidation and recurrence. Attach a revision-stamped seven-view preview, summarize the same audit, and isolate optional public deployment from testing. No local network behavior or automatic approvals. See [LV-07](docs/decisions/21-ci-history.md).
 - Compare accepted verification obligations across Git snapshots, including removed legacy case mappings. `audit --since REF --strict` can fail on a review warning even if `doctor` reports healthy links. `review` remains informational.
 - Compare explicit `--previous` audits and optionally read `--resolutions` in `audit` and `board`. Explain changed contracts, missing checks, revalidation, recurrence and expiring reviews separately from current outcomes. See [LV-06](docs/decisions/20-verification-loop.md).

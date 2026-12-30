@@ -16,15 +16,48 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
+  quick:
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+        id: install
+      - name: Check decision scope and architecture rules
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          base=$(git merge-base "$GITHUB_SHA" "refs/remotes/origin/$DEFAULT_BRANCH")
+          {
+            echo "## Branch scope · $GITHUB_SHA"
+            echo "Base: $base. No case history, browser evidence or distribution build. Open a PR for the full review."
+          } >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          lorevise doctor --strict || status=1
+          lorevise review --base "$base" || status=1
+          lorevise audit --rules rules.yml --since "$base" --strict || status=1
+          exit "$status"
+      - name: Run Linux tests independently of the scope result
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          python -m coverage run -m pytest -q
+          python -m coverage report
+
   test:
+    if: github.event_name != 'push' || github.ref_type != 'branch' || github.ref_name == github.event.repository.default_branch
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
         include:
-          - os: macos-latest
-            python: "3.12"
           - os: windows-latest
             python: "3.12"
     runs-on: ${{ matrix.os }}
@@ -42,6 +75,9 @@ jobs:
       - run: lorevise check -c examples/trails/lorevise.yml
 
   review:
+    if: github.event_name != 'push' || github.ref_type != 'branch' || github.ref_name == github.event.repository.default_branch
+    outputs:
+      release: ${{ steps.tag.outputs.release }}
     permissions:
       contents: read
       actions: read
@@ -77,6 +113,23 @@ jobs:
           else
             printf '%s\n' '{"status":"cold-start"}' > "$RUNNER_TEMP/history-source.json"
           fi
+      - name: Verify a new stable tag against the package version
+        id: tag
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+        shell: python
+        run: |
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+              project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+              if tag != f"v{project['version']}":
+                  raise SystemExit("Release tag does not match the package version.")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  print("release=true", file=output)
       - run: python -m pip install -e ".[dev,browser]"
         id: install
         if: ${{ !cancelled() }}
@@ -156,6 +209,60 @@ jobs:
         with:
           name: board-${{ github.run_attempt }}
           path: ${{ runner.temp }}/decision-board
+
+  macos:
+    if: needs.review.outputs.release == 'true'
+    needs: [test, review]
+    runs-on: macos-latest
+    timeout-minutes: 12
+    outputs:
+      suite: ${{ steps.suite.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: Check macOS compatibility
+        id: suite
+        run: |
+          python -m coverage run -m pytest -q
+          python -m coverage report
+          lorevise check -c examples/trails/lorevise.yml
+
+  release:
+    if: always() && needs.review.outputs.release == 'true'
+    needs: [test, review, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require successful checks for this release revision
+        shell: python
+        env:
+          TEST: ${{ needs.test.result }}
+          REVIEW: ${{ needs.review.result }}
+          MACOS: ${{ needs.macos.result }}
+          SUITE: ${{ needs.macos.outputs.suite }}
+        run: |
+          import os
+
+          outcome = (os.getenv("MACOS"), os.getenv("SUITE"))
+          status = {("success", "success"): "passed", ("failure", "failure"): "failed"}.get(
+              outcome, "incomplete"
+          )
+          results = {name: os.getenv(name) for name in ("TEST", "REVIEW")}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print(f"## Release verification · {os.environ['GITHUB_SHA']}", file=summary)
+              for name, result in results.items():
+                  print(f"- {name}: {result or 'incomplete'}", file=summary)
+              print(f"- macOS: {status}", file=summary)
+              if status == "incomplete":
+                  print("Inspect runner allocation, setup and cancellation before retrying.", file=summary)
+              print("All three must succeed. This job does not publish anything.", file=summary)
+          raise SystemExit(int(status != "passed" or any(result != "success" for result in results.values())))
 
   pages:
     needs: [review, test]

@@ -52,7 +52,7 @@ On Windows PowerShell, use `py -3.12 -m venv .venv` with an installed supported 
 
 ### Team audit (opt-in preview)
 
-**What happens after a push?** The [GitHub workflow](.github/workflows/ci.yml) tests the checkout, follows comparable failures across trusted pushes and attaches a summary, JSON and a revision-stamped offline board. No developer install or AI assistant is required. Pull requests cannot publish the team's history or site. [Read a run or adapt the workflow](docs/continuous-verification.md).
+**What happens after a push?** A feature branch runs Linux tests, decision scope and architecture rules. Pull requests and default-branch pushes run Linux, Windows, browser and build checks and attach a revision-stamped board with JSON evidence. Only default-branch pushes advance history or publish the site. macOS is required only for a new stable `vX.Y.Z` tag matching the package version, never for a push to `main`. No developer install or AI assistant is required. [Read a run or adapt the workflow](docs/continuous-verification.md).
 
 **Did a failure get fixed, or did its check disappear?** In a trusted checkout, `lorevise audit --since HEAD --strict` flags reductions to accepted obligations, even in older records. After capture, tests and ingest, add `--revision BUILD --previous prior.json` to compare a trusted earlier audit. A review note or a clean rule cannot turn a failing test into a pass. [Reproduce the review and inspect the evidence matrix](docs/verification.md).
 
