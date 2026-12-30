@@ -1,6 +1,7 @@
 ---
 id: DK-01
 status: accepted
+level: L3
 area: Evidence
 date: 2026-12-28
 owner: Core maintainers
@@ -11,7 +12,15 @@ targets:
     state: located
     sources: [src/lorevise/model.py, src/lorevise/catalog.py]
     tests: [tests/test_catalog.py]
-    cases: ['tests.test_catalog::test_no_report_is_not_a_pass', 'tests.test_catalog::test_report_binding_requires_matching_inputs[source.py]']
+invariants:
+  - id: no-inferred-success
+    description: An existing test is not a passing result.
+    tests:
+      core: ['tests.test_catalog::test_no_report_is_not_a_pass']
+  - id: bound-source
+    description: Changing a declared source invalidates the previous report.
+    tests:
+      core: ['tests.test_catalog::test_report_binding_requires_matching_inputs[source.py]']
 ---
 # Keep intent separate from implementation and test reports
 

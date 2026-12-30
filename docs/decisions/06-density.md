@@ -1,6 +1,7 @@
 ---
 id: DK-06
 status: accepted
+level: L3
 area: Reading
 date: 2026-12-29
 owner: Board maintainers
@@ -11,7 +12,11 @@ targets:
     state: located
     sources: [src/lorevise/assets/board.css, src/lorevise/assets/board.js, src/lorevise/assets/views.css, src/lorevise/assets/views.js]
     tests: [tools/browser_smoke.py]
-    cases: [check_density, check_layout]
+invariants:
+  - id: comparison-space
+    description: Leave room to compare multiple rows on desktop displays.
+    tests:
+      board: [check_density, check_layout]
 ---
 # Give comparison rows priority over optional details
 

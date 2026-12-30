@@ -2,6 +2,8 @@
 
 Start with a review question. A useful report includes a small fictional workspace, the command you ran, what you observed and what you expected. For security concerns use [private reporting](SECURITY.md). Participation follows our [code of conduct](CODE_OF_CONDUCT.md).
 
+For a feature proposal, use the [product principles](docs/product-principles.md) to describe one review task before and after the change. Show how a new maintainer could check the claim without a model or the original conversation. Include the cost of keeping the records and evidence current.
+
 ## Development
 
 Use Python 3.11+, Git for isolated fixture repositories, a recent Node.js with `node --test --test-reporter=junit`, and a virtual environment. No JavaScript package installation is required. From the source root:

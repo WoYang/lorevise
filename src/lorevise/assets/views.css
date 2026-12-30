@@ -22,7 +22,8 @@
 .proof-head,
 .proof-link,
 .inspect,
-.diagnostic-count,
+.task-meta,
+.task-kind,
 .map-legend,
 .map-legend span,
 .map-action,
@@ -35,6 +36,7 @@
   gap: 8px;
 }
 #scopes {
+  flex-wrap: wrap;
   background: var(--line);
   border-radius: 11px;
   margin: 0 8px 8px;
@@ -52,7 +54,7 @@
   line-height: 18px;
 }
 #scopes button span {
-  margin-left: 5px;
+  margin-left: 2px;
   font-variant-numeric: tabular-nums;
 }
 #scopes button:hover {
@@ -216,48 +218,147 @@
 .missing-paths {
   color: var(--red);
 }
-.diagnostic-summary {
-  position: relative;
-  isolation: isolate;
+#scopes.diagnostic-summary button,
+[data-view="constraints"] #scopes:has([data-scope="rules"]) button {
+  padding-inline: 4px;
+}
+.task-kind {
+  gap: 5px;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  font-weight: 540;
+}
+.task-owner {
+  flex: 1;
+  white-space: nowrap;
   overflow: hidden;
-  margin: 16px;
-  padding: 16px 18px;
-  background: color-mix(in srgb, var(--rose) 44%, var(--surface));
-  border-radius: 14px;
+  text-overflow: ellipsis;
 }
-.diagnostic-summary > svg {
-  position: absolute;
-  z-index: -1;
-  right: -40px;
-  top: -12%;
-  height: 125%;
-  width: 66%;
-  stroke: var(--red);
-  stroke-width: 1.5;
-  fill: none;
-  opacity: 0.65;
-  mask-image: linear-gradient(to right, transparent, black 65%);
-}
-.diagnostic-count {
+.task-kind.error,
+#scopes [data-scope="error"] span {
   color: var(--red);
+}
+.task-kind.warning,
+#scopes [data-scope="warning"] span {
+  color: var(--amber);
+}
+.task-kind.info,
+#scopes [data-scope="info"] span,
+.review-queue .info :is(svg, .severity) {
+  color: var(--blue);
+}
+.wide #scopes.diagnostic-summary button span {
+  color: inherit;
+}
+.result[aria-current] .task-kind.error {
+  color: #ffb3a8;
+}
+.result[aria-current] .task-kind.warning {
+  color: #ffcc81;
+}
+.result[aria-current] .task-kind.info {
+  color: #accbff;
+}
+.rule-result {
+  padding: 10px 12px;
+  text-align: left;
+}
+.rule-name {
+  display: flex;
+  flex: 1 1 130px;
+  min-width: 0;
   align-items: baseline;
-  font-weight: 600;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  overflow-wrap: anywhere;
 }
-.diagnostic-count strong {
-  font-size: 42px;
-  font-weight: 560;
-  line-height: 1.15;
-  letter-spacing: -0.045em;
+.rule-name code,
+.task-path {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
 }
-.diagnostic-summary p {
+.file-count {
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
-  color: var(--body);
-  margin-top: 7px;
+}
+.pill.clean {
+  background: var(--mint);
+  color: var(--positive);
+}
+.pill.violated,
+.pill.unmatched {
+  background: var(--rose);
+  color: var(--red);
+}
+.pill.inactive {
+  background: var(--sand);
+  color: var(--amber);
+}
+.task-meta {
+  flex-wrap: wrap;
+  color: var(--sub);
+  margin-bottom: 5px;
+}
+.task-meta span:first-of-type {
+  margin-right: auto;
+}
+.removed-records,
+.verification-log {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.removed-records {
+  background: var(--sand);
+  color: var(--amber);
+  padding: 12px;
+  border-radius: 12px;
+}
+.verification-log details {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.verification-log summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.verification-log summary > * {
+  margin-right: 6px;
+}
+.verification-log .check-name,
+.verification-log .check-id {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-block: 4px;
+}
+.verification-log .sample {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.verification-log .pill.revalidated {
+  color: var(--positive);
+  background: var(--mint);
+}
+.verification-log :is(.reopened, .withdrawn, .expired) {
+  color: var(--red);
+  background: var(--rose);
+}
+.review-queue {
+  max-height: min(36vh, 320px);
+  overflow: auto;
+}
+.review-queue .task-path {
+  margin-left: 26px;
 }
 .diagnostic-queue h3 {
   margin-top: 0;
 }
 .review-queue .finding {
+  padding-block: 10px;
+  row-gap: 3px;
   background: var(--surface);
   align-items: center;
   color: var(--body);

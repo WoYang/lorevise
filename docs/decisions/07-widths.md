@@ -1,6 +1,7 @@
 ---
 id: DK-07
 status: accepted
+level: L3
 area: Reading
 date: 2026-12-29
 owner: Board maintainers
@@ -11,7 +12,11 @@ targets:
     state: located
     sources: [src/lorevise/assets/splitters.js, src/lorevise/assets/board.js, src/lorevise/assets/views.js, src/lorevise/assets/board.css, src/lorevise/assets/views.css]
     tests: [tools/browser_smoke.py]
-    cases: [check_widths, check_layout]
+invariants:
+  - id: independent-widths
+    description: Resizing adjacent panes preserves access to their contents.
+    tests:
+      board: [check_widths, check_layout]
 ---
 # Let readers adjust neighboring columns independently
 

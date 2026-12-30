@@ -1,6 +1,7 @@
 ---
 id: DK-03
 status: accepted
+level: L3
 area: Distribution
 date: 2026-12-28
 owner: Release maintainers
@@ -12,7 +13,15 @@ targets:
     state: located
     sources: [tools/release.py, public-files.txt]
     tests: [tests/test_release.py]
-    cases: ['tests.test_release::test_bundle_is_reproducible_and_allowlisted', 'tests.test_release::test_failed_review_stops_before_build_or_publication']
+invariants:
+  - id: allowlisted-source
+    description: Rebuild the same source bundle from the reviewed file list.
+    tests:
+      release: ['tests.test_release::test_bundle_is_reproducible_and_allowlisted']
+  - id: explicit-approval
+    description: Stop before publication on a failed approval check.
+    tests:
+      release: ['tests.test_release::test_failed_review_stops_before_build_or_publication']
 ---
 # Publish only an explicitly reviewed source tree
 

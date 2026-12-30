@@ -4,7 +4,7 @@
 
 **Lorevise helps software teams manage and verify engineering decisions. It preserves design intent, tracks how decisions evolve, and links them to implementations and verification evidence. As AI models improve, Lorevise should remain useful in its own right.**
 
-0.7.6 · source preview · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Upgrade from DecisionKit](docs/reference.md)
+0.7.6 · source preview · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Upgrade from DecisionKit](docs/reference.md)
 
 [简体中文](README.zh-CN.md) · [Review guide](docs/architecture.md) · [Project architecture](docs/diagrams/architecture.svg) · [Agent workflow](docs/diagrams/agent-workflow.svg) · [Reference](docs/reference.md) · [Evaluation](evaluation/README.md) · [Contributing](CONTRIBUTING.md)
 
@@ -50,6 +50,16 @@ On Windows PowerShell, use `py -3.12 -m venv .venv` with an installed supported 
 | What should an agent check? | After independent assessment, use `review --agent --json` for a focused [handoff](skills/lorevise-review/SKILL.md) (schema 2). Inspect `deferred`; add `--full` for all checks (schema 1). |
 | How can I compare [the same behavior](examples/trails/decisions/03-format.md) across targets? | `capture` before testing, then `ingest` JSON or JUnit and pass `--revision` to subsequent queries. [Example and trust boundaries](docs/reference.md). |
 
+### Team audit (opt-in preview)
+
+**What happens after a push?** The [GitHub workflow](.github/workflows/ci.yml) tests the checkout, follows comparable failures across trusted pushes and attaches a summary, JSON and a revision-stamped offline board. No developer install or AI assistant is required. Pull requests cannot publish the team's history or site. [Read a run or adapt the workflow](docs/continuous-verification.md).
+
+**Did a failure get fixed, or did its check disappear?** In a trusted checkout, `lorevise audit --since HEAD --strict` flags reductions to accepted obligations, even in older records. After capture, tests and ingest, add `--revision BUILD --previous prior.json` to compare a trusted earlier audit. A review note or a clean rule cannot turn a failing test into a pass. [Reproduce the review and inspect the evidence matrix](docs/verification.md).
+
+Run `lorevise audit` to see open proposals, reassessments and evidence findings by owner. In a trusted Git checkout, try `lorevise audit -c examples/trails/lorevise.yml --since HEAD --rules rules.yml`. A changed source asks for review; a literal rule violation and a rule covering zero tracked files are separate errors. A clean rule is **not** a passing test.
+
+`lorevise transition TRAIL-05 reject --reason "Keep the current legend" -c examples/trails/lorevise.yml` prints a patch. It never edits or approves a decision. See the [command reference](docs/reference.md) for review steps, scope and optional scheduled CI.
+
 ## Open the board
 
 Open `examples/trails/.lorevise/board.html` in a desktop browser at least 720 CSS pixels wide. Start with **one decision**, not a tour of the seven views. Changing the interface language does not translate the original notes. Regenerate with `--force` after edits.
@@ -78,19 +88,27 @@ Try the same decision from three angles:
 2. In **Impact**, open `TRAIL-02`. Follow the dashed replacement link to `TRAIL-01`, or the solid dependency to `TRAIL-03`. These are note references, not an inferred call graph.
 3. In **Alternatives**, switch between the discarded approach and the decision. Compare the two versions in **Timeline**. The text is evidence of intent, not a fresh test run.
 
-**Decision health** lists one affected decision, `TRAIL-06`, with two deliberate `no-tests` warnings. Select either to inspect the target and the suggested next check. The root workspace indexes [Lorevise's own decisions](docs/decisions) and passes strict checks.
+**Decision health** groups three tasks under two decisions by default. Select **Warning** for the two intentional `no-tests` tasks on `TRAIL-06`, or **Info** for the open proposal `TRAIL-05`. Filter by **Task owner** and select a task to see the next check. The root workspace indexes [Lorevise's own decisions](docs/decisions) and passes strict checks.
+
+In a trusted Git checkout, export a separate snapshot with the [example policy](examples/trails/rules.yml):
+
+```sh
+lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD -o trails-audit.html
+```
+
+In **Architecture constraints → Rules**, open `TRAIL-02`. Each rule shows the target and number of files checked. Select a clean result to inspect the target, or a violation or zero-match result to open its task in **Decision health**. Omit both flags for a snapshot without Git. Use `audit`, not successful HTML export, as a CI gate.
 
 ## Seven views, seven review questions
 
 | View | What to look for |
 | --- | --- |
-| Architecture constraints | Which accepted intentions merit review first, and which still have gaps? |
+| Architecture constraints | Which accepted decisions need review? What did their rules actually check? |
 | Decision catalog | Where is the original note, who owns it, and what is its scope? |
 | Timeline | Which record replaced the rule I remember? |
 | Alternatives | Why did a different approach fail, and when should we reconsider it? |
 | Target parity | Which targets have source, only test links, or a recorded result? |
 | Impact | Which dependent notes and replacement proposals should be inspected? |
-| Health | What is broken, unbound, out of date or unverified? |
+| Decision health | Who should review a proposal, source change, evidence gap or rule issue next? |
 
 ## Start small
 

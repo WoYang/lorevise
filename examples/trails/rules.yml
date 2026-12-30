@@ -1,0 +1,11 @@
+rules:
+  - id: guide-sum
+    decision: TRAIL-02
+    target: guide
+    files: route.py
+    require: 'sum(legs)'
+  - id: kiosk-no-leg-rounding
+    decision: TRAIL-02
+    target: kiosk
+    files: route.mjs
+    forbid: 'Math.round(leg'

@@ -1,11 +1,12 @@
 """Select an explicit scope and match both sides of a change against declared paths."""
 
 from collections import defaultdict, deque
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from .catalog import Catalog
-from .model import InputError
+from .model import Finding, InputError
 from .parse import relative, scalar
 from .review import deferred_row, presentation_rows, render_deferred, render_row, review_row
 from .workspace import GitTree, Workspace, git
@@ -119,6 +120,58 @@ def review_tier(row: dict[str, Any], distance: int) -> str:
     return "reference"
 
 
+def reductions(previous: Catalog, current: Catalog) -> list[Finding]:
+    """Detect withdrawn obligations, including bindings in unlevelled records."""
+    issues = []
+    for key, old in previous.records.items():
+        if old.effective != "accepted":
+            continue
+        record = current.records.get(key)
+        if not record or record.effective != "accepted":
+            state = record.effective if record else "removed"
+            issues.append(
+                Finding("warning", "scope-reduced", key, f"decision: accepted -> {state}")
+            )
+            continue
+        prior, note = old.decision, record.decision
+        if prior.level and note.level < prior.level:
+            change = f"level: {prior.level} -> {note.level or 'legacy'}"
+            issues.append(Finding("warning", "scope-reduced", key, change))
+        for name, link in prior.targets.items():
+            if link.state == "not-applicable":
+                continue
+            other = note.targets.get(name)
+            removed = []
+            if (
+                not other
+                or other.state == "not-applicable"
+                or (link.state == "located" and other.state != "located")
+            ):
+                removed.append(f"target: {link.state} -> {other.state if other else 'removed'}")
+            else:
+                if previous.targets[name] != current.targets[name]:
+                    removed.append("target root changed")
+                if link.evidence and not other.evidence:
+                    removed.append("manual evidence removed")
+                for field in ("sources", "tests", "cases"):
+                    lost = set(getattr(link, field)).difference(getattr(other, field))
+                    removed.extend(f"removed {field}: {item}" for item in sorted(lost))
+            issues.extend(Finding("warning", "scope-reduced", key, text, name) for text in removed)
+        behaviors = {item.id: item for item in note.invariants}
+        for invariant in prior.invariants:
+            new = behaviors.get(invariant.id)
+            if not new or new.description != invariant.description:
+                change = "changed" if new else "removed"
+                text = f"{change} behavior: {invariant.id}"
+                issues.append(Finding("warning", "scope-reduced", key, text))
+                continue
+            for target, cases in invariant.tests.items():
+                for case in sorted(set(cases).difference(new.tests.get(target, ()))):
+                    text = f"removed binding: {invariant.id} / {case}"
+                    issues.append(Finding("warning", "scope-reduced", key, text, target))
+    return issues
+
+
 def match_changes(
     catalog: Catalog,
     previous: Catalog | None,
@@ -173,6 +226,9 @@ def match_changes(
     unmapped = sorted(paths.difference(*direct.values()))
     return {
         "changes": changes,
+        "reductions": [asdict(issue) for issue in reductions(previous, catalog)]
+        if previous
+        else [],
         "decisions": rows,
         "unmapped": unmapped,
         "summary": {
@@ -193,6 +249,10 @@ def render_changes(report: dict[str, Any], *, full: bool = False) -> str:
         report["limits"],
     ]
     lines.extend(f"Unmapped: {path}" for path in report["unmapped"])
+    lines.extend(
+        "Review scope: {decision} {target} · {detail}".format(**issue)
+        for issue in report["reductions"]
+    )
     deferred = []
     for row in presentation_rows(report, full=full):
         if not full and row["tier"] in ("recommended", "reference"):

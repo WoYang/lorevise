@@ -14,9 +14,11 @@ from . import __version__
 from .adoption import create_proposal, diagnose, initialize, render_diagnosis
 from .adr import inspect_adrs, render_inspection
 from .agent import handoff, render_handoff
+from .audit import audit, render_audit
 from .catalog import Catalog
 from .changes import analyze, render_changes
 from .evidence import GENERATOR, READABLE_GENERATORS, prepare_bundle
+from .lifecycle import ACTIONS, transition
 from .model import InputError, Record
 from .parse import under
 from .proposal import draft
@@ -56,7 +58,36 @@ def policy_hash(asset: str) -> str:
     return "sha256-" + base64.b64encode(hashlib.sha256(asset.encode()).digest()).decode("ascii")
 
 
-def board(catalog: Catalog, language: str, *, revision: str | None = None) -> str:
+def board(
+    catalog: Catalog,
+    language: str,
+    *,
+    revision: str | None = None,
+    root: Path = Path("."),
+    since: str | None = None,
+    rules: str | None = None,
+    filename: str = DEFAULT_CONFIG,
+    previous: list[str] | None = None,
+    resolutions: str | None = None,
+    as_of: str | None = None,
+) -> str:
+    report = audit(
+        root,
+        catalog,
+        revision,
+        since,
+        rules,
+        filename=filename,
+        previous=previous,
+        resolutions=resolutions,
+        as_of=as_of,
+    )
+    return render_board(catalog, language, report)
+
+
+def render_board(
+    catalog: Catalog, language: str, report: dict[str, Any], *, ci: dict[str, Any] | None = None
+) -> str:
     assets = files("lorevise").joinpath("assets")
     template = assets.joinpath("board.html").read_text(encoding="utf-8")
 
@@ -69,7 +100,9 @@ def board(catalog: Catalog, language: str, *, revision: str | None = None) -> st
         **catalog.export(),
         "sourceTexts": catalog.source_texts,
         "targetRoots": catalog.targets,
-        "revision": revision,
+        "revision": report["revision"],
+        "audit": report,
+        **({"ci": ci} if ci else {}),
     }
     data = json.dumps(snapshot, ensure_ascii=True).replace("<", "\\u003c")
     return (
@@ -89,6 +122,23 @@ def proposal_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--reason")
     command.add_argument("--alternative")
     command.add_argument("--revisit")
+
+
+def audit_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--previous",
+        action="append",
+        metavar="PATH",
+        help="compare a versioned audit JSON; repeat oldest first",
+    )
+    command.add_argument("--resolutions", metavar="PATH", help="review notes for check IDs")
+    command.add_argument("--as-of", metavar="DATE", help="evaluate exceptions on YYYY-MM-DD (UTC)")
+    command.add_argument(
+        "--since", metavar="REF", help="flag changes to declared implementation files"
+    )
+    command.add_argument(
+        "--rules", metavar="PATH", help="check tracked sources against a local YAML policy"
+    )
 
 
 def parser() -> argparse.ArgumentParser:
@@ -131,7 +181,18 @@ def parser() -> argparse.ArgumentParser:
         new.add_argument("--" + field, action="append", default=[])
     new.add_argument("--behavior", help="optional invariant ID for an L3 proposal")
     new.add_argument("--preview", action="store_true", help="only print the validated proposal")
+    status = commands.add_parser(
+        "transition", parents=[common], help="preview a native status patch; never apply it"
+    )
+    status.add_argument("id")
+    status.add_argument("action", choices=tuple(ACTIONS))
+    status.add_argument("--reason", required=True, help="single-line rationale for reviewers")
     common.add_argument("--revision", help="include case results for this explicit tested revision")
+    queue = commands.add_parser("audit", parents=[common], help="list team review tasks")
+    audit_arguments(queue)
+    queue.add_argument(
+        "--strict", action="store_true", help="fail on warnings, not informational tasks"
+    )
     doctor = commands.add_parser(
         "doctor", parents=[common], help="diagnose adoption and evidence gaps"
     )
@@ -152,6 +213,7 @@ def parser() -> argparse.ArgumentParser:
         export.add_argument("-o", "--output", type=Path, help="new output path relative to cwd")
         export.add_argument("--force", action="store_true", help="replace a generated file")
         if name == "board":
+            audit_arguments(export)
             export.add_argument("--lang", choices=("en", "zh-CN"), default="en")
             export.add_argument(
                 "--include-source", action="store_true", help="embed ALL original Markdown notes"
@@ -202,7 +264,18 @@ def write_artifact(args: argparse.Namespace, catalog: Catalog) -> Path:
     else:
         output = under(args.config.resolve().parent, ".lorevise/" + args.command + suffix)
     text = (
-        board(catalog, args.lang, revision=args.revision)
+        board(
+            catalog,
+            args.lang,
+            revision=args.revision,
+            root=args.config.resolve().parent,
+            since=args.since,
+            rules=args.rules,
+            filename=args.config.name,
+            previous=args.previous,
+            resolutions=args.resolutions,
+            as_of=args.as_of,
+        )
         if html
         else json.dumps({"generator": GENERATOR, **catalog.export()}, indent=2, ensure_ascii=False)
         + "\n"
@@ -314,6 +387,13 @@ def run(args: argparse.Namespace) -> int:
         return 0
     if args.command != "review" and args.config is None:
         args.config = Path(Workspace(Path.cwd()).config_name())
+    if args.command == "transition":
+        preview = transition(args.config, args.id, args.action, args.reason)
+        if args.json:
+            print(json.dumps(preview, ensure_ascii=False))
+        else:
+            sys.stdout.buffer.write(preview["patch"].encode())
+        return 0
     if args.command == "new":
         dest, note = create_proposal(
             args.config,
@@ -388,6 +468,21 @@ def run(args: argparse.Namespace) -> int:
         revision=args.revision,
         include_source=args.command == "board" and args.include_source,
     )
+    if args.command == "audit":
+        queue = audit(
+            args.config.resolve().parent,
+            catalog,
+            args.revision,
+            args.since,
+            args.rules,
+            filename=args.config.name,
+            previous=args.previous,
+            resolutions=args.resolutions,
+            as_of=args.as_of,
+        )
+        emit(args, queue, render_audit(queue))
+        blocked = {"error", "warning"} if args.strict else {"error"}
+        return int(any(item["severity"] in blocked for item in queue["tasks"]))
     if args.command == "doctor":
         diagnosis = diagnose(catalog, args.config.resolve().parent, args.revision)
         emit(args, diagnosis, render_diagnosis(diagnosis))

@@ -2,6 +2,8 @@
 
 **[Product direction · LV-04](docs/decisions/18-positioning.md):** Software teams should be able to preserve design intent, trace decision changes and check implementation evidence without an AI model. Evaluate optional agent assistance separately.
 
+Apply the [five product questions](docs/product-principles.md) before adding a milestone. Identify the decision under review, the sources a future maintainer can inspect and how to measure the benefit over the same records and CI reports without AI.
+
 This is a sequence of acceptance gates, not a public release history. Check [changes](CHANGELOG.md) and the installed version for available commands. A local build is not a tag, publication or measured field result.
 
 | Version | Deliverable | Gate |
@@ -19,6 +21,10 @@ This is a sequence of acceptance gates, not a public release history. Check [cha
 | 0.7.4 | Proposal drafts | Round-trip new, reassessment and replacement drafts through the parser without changing effective decisions. |
 | 0.7.5 | Decision lifecycle | Follow a record across all seven views; distinguish a review request from an effective replacement and keep adoption manual. |
 | 0.7.6 | Existing ADR archives | Inspect before configuration, match explicit vocabularies and attach stable implementation links without rewriting original decisions or inferring approval. |
+| 0.7.7–0.7.9 | Self-verification | Bind accepted technical decisions to behaviors, compare obligations across changes and retain independent CI outcomes. |
+| 0.7.10–0.7.12 | Review and retest | Distinguish a missing check, review note, expired exception, recovery and recurrence across selected runs. |
+| 0.7.13 | Integrated acceptance | Exercise the [failure scenarios](docs/verification.md) without an assistant. Keep the seven views. Require human review of the proposed policy and CI before adoption. |
+| 0.7.14 | Continuous verification | [Rehearse trusted pushes](docs/continuous-verification.md), including failures, recovery, recurrence, missing history, PR isolation and stale deployment prevention. Local fixtures are not hosted acceptance. |
 | 0.8 | Field validation | [Compare Lorevise with plain ADRs](evaluation/README.md) without AI on authorized, independently graded tasks. Include upkeep and stop for new harmful misses. |
 | 0.9 | Release candidate | Test upgrades, backward compatibility, rollback, large inputs, packaging, supported platforms and distribution privacy. |
 | 1.0 | Stable interfaces | Require reproducible net benefit without lower quality in independent workspaces, documented support and migrations, and independent release review. |
