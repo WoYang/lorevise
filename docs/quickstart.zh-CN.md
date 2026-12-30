@@ -1,4 +1,4 @@
-# Lorevise 0.7.6 · 从一条决策开始
+# Lorevise 0.7.14 · 从一条决策开始
 
 [首页](../README.zh-CN.md) · [版本路线](../ROADMAP.md) · [命令和格式](reference.md) · [架构与 Agent 工作流](architecture.zh-CN.md)
 
