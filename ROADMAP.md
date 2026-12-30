@@ -25,7 +25,7 @@ This is a sequence of acceptance gates, not a public release history. Check [cha
 | 0.7.10–0.7.12 | Review and retest | Distinguish a missing check, review note, expired exception, recovery and recurrence across selected runs. |
 | 0.7.13 | Integrated acceptance | Exercise the [failure scenarios](docs/verification.md) without an assistant. Keep the seven views. Require human review of the proposed policy and CI before adoption. |
 | 0.7.14 | Continuous verification | [Rehearse trusted pushes](docs/continuous-verification.md), including failures, recovery, recurrence, missing history, PR isolation and stale deployment prevention. Local fixtures are not hosted acceptance. |
-| 0.7.15 | Guided project setup | [Preview and confirm setup](docs/releases/v0.7.15.md), leave existing ADRs untouched, and draft CI checks without activating them. Preserve non-interactive workflows. |
+| 0.7.15–0.7.16 | Guided project setup | [Preview and confirm setup](docs/releases/v0.7.16.md), leave existing ADRs untouched, and draft CI checks without activating them. Preserve non-interactive workflows. |
 | 0.8 | Field validation | [Compare Lorevise with plain ADRs](evaluation/README.md) without AI on authorized, independently graded tasks. Include upkeep and stop for new harmful misses. The optional [timing experiment](docs/decisions/23-review-timing.md) cannot satisfy this gate or change defaults. |
 | 0.9 | Release candidate | Test upgrades, backward compatibility, rollback, large inputs, packaging, supported platforms and distribution privacy. |
 | 1.0 | Stable interfaces | Require reproducible net benefit without lower quality in independent workspaces, documented support and migrations, and independent release review. |

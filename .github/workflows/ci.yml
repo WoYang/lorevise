@@ -213,7 +213,7 @@ jobs:
   macos:
     if: needs.review.outputs.release == 'true'
     needs: [test, review]
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 12
     outputs:
       suite: ${{ steps.suite.outcome }}

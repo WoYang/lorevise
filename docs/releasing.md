@@ -12,6 +12,8 @@ The normal command **only builds locally**. The opt-in command creates a **new p
 4. Rebuild from a clean checkout of the reviewed SHA. Inspect the artifacts and verify `SHA256SUMS`. Obtain explicit approval before creating and pushing the stable `vX.Y.Z` tag at that SHA. The three numeric parts must match `pyproject.toml`. If the candidate changes, review it again. Tag creation starts verification; it is not approval to publish.
 5. Before posting a release, verify the **Checks** run for that new tag tested the intended SHA and the `release` job **passed**. Linux, Windows, review and build must pass before macOS starts. A missing, queued, skipped, cancelled or incomplete result is not approval. For unavailable capacity rerun the original tag run, not **Run workflow**. Branches, PRs, manual dispatches and prerelease tags do not test macOS. Never move an existing tag. CI neither publishes nor prevents an out-of-band manual publication. Registry publication is separate. Never use the bootstrap command for an update.
 
+Inspect the `macos` job and its **Check macOS compatibility** step. `macos-15-intel` covers x86_64 only. A rerun uses the workflow at the original tag; changing the runner requires a newly reviewed revision, package version and tag.
+
 ## First publication and local checks
 
 ### 1. Establish a trusted environment

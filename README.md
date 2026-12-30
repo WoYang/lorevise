@@ -4,7 +4,7 @@
 
 **Lorevise helps software teams manage and verify engineering decisions. It preserves design intent, tracks how decisions evolve, and links them to implementations and verification evidence. As AI models improve, Lorevise should remain useful in its own right.**
 
-0.7.15 · Alpha · [Release notes and installation](docs/releases/v0.7.15.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Command reference](docs/reference.md)
+0.7.16 · Alpha · [Release notes and installation](docs/releases/v0.7.16.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Command reference](docs/reference.md)
 
 [简体中文](README.zh-CN.md) · [Review guide](docs/architecture.md) · [Project architecture](docs/diagrams/architecture.svg) · [Agent workflow](docs/diagrams/agent-workflow.svg) · [Reference](docs/reference.md) · [Evaluation](evaluation/README.md) · [Contributing](CONTRIBUTING.md)
 
@@ -112,7 +112,7 @@ In **Architecture constraints → Rules**, open `TRAIL-02`. Each rule shows the 
 
 ## Start small
 
-**Existing project.** [Install Lorevise 0.7.15](docs/releases/v0.7.15.md), then run this from a trusted project root:
+**Existing project.** [Install Lorevise 0.7.16](docs/releases/v0.7.16.md), then run this from a trusted project root:
 
 ```sh
 lorevise setup

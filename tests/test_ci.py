@@ -212,12 +212,20 @@ def test_macos_only_runs_for_new_release_tags():
             assert "macos-" not in path.read_text(encoding="utf-8").lower()
     assert [name for name, job in jobs.items() if "macos-" in str(job)] == ["macos"]
     macos = jobs["macos"]
-    assert macos["runs-on"] == "macos-latest"
+    assert macos["runs-on"] == "macos-15-intel"
     assert set(macos["needs"]) == {"test", "review"}
     assert macos["if"] == "needs.review.outputs.release == 'true'"
     assert macos["outputs"]["suite"] == "${{ steps.suite.outcome }}"
+    suite = next(step for step in macos["steps"] if step.get("id") == "suite")
+    assert "if" not in suite
+    assert suite["run"].splitlines() == [
+        "python -m coverage run -m pytest -q",
+        "python -m coverage report",
+        "lorevise check -c examples/trails/lorevise.yml",
+    ]
     assert "continue-on-error" not in str(macos)
     assert "upload-artifact" not in str(macos)
+    assert "continue-on-error" not in str(jobs["release"])
     assert jobs["release"]["if"] == "always() && needs.review.outputs.release == 'true'"
     assert set(jobs["release"]["needs"]) == {"test", "review", "macos"}
     assert not jobs["release"]["permissions"]

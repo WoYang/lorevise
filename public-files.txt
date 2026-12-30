@@ -57,6 +57,7 @@ docs/quickstart.zh-CN.md
 docs/reference.md
 docs/releases/v0.7.14.md
 docs/releases/v0.7.15.md
+docs/releases/v0.7.16.md
 docs/releasing.md
 docs/verification.md
 evaluation/README.md

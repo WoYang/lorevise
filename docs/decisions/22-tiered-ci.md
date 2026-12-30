@@ -29,6 +29,8 @@ An unavailable hosted runner can prevent a suite from starting. Requiring it for
 ## Decision
 Keep the trusted history and publication boundaries of [LV-07](21-ci-history.md). Run a scope check and Linux tests on ordinary branches. Collect case evidence, check the browser and build distributions on full reviews. Only a new stable `vX.Y.Z` tag matching the package version can request a macOS runner, after Linux, Windows and review succeed. Require a fresh passing macOS suite on that revision before publication. Do not publish automatically.
 
+Use `macos-15-intel` for the required Python 3.12 suite. It verifies macOS on x86_64, not native Apple Silicon. If ARM64 becomes a requirement, verify it in a separate environment rather than inferring compatibility from Intel results.
+
 ## Alternatives
 Ignoring a platform failure hides regressions. A separate default-branch or scheduled run still consumes scarce capacity. An older green compatibility result need not cover the release revision.
 

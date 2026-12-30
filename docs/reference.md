@@ -10,7 +10,7 @@ Paths are relative to the directory containing `lorevise.yml`, **not** the shell
 
 Git review and audit look for the same configuration filename on both sides of a comparison. Use `-c PATH` on commands that accept it to select another file. Captures and run results live only under `.lorevise/inputs/` and `.lorevise/evidence/`. Both bundle validation and replacement of existing exports require the `lorevise` generator. This marker is not proof of provenance.
 
-**Version boundary in 0.7.15.** The binding tag is `lorevise/1`. An otherwise valid manual binding from 0.7.14, or a case result read with `--revision` from that release, is `stale` under this reader. This is not a failed test. Preserve prior reports separately, use one build throughout a run, and capture fresh inputs before testing and ingesting new results. For manual evidence, review the new report before updating the declaration and its fingerprint. Never rebind an old pass just to clear a warning. Check `kind: lorevise.review-handoff` in clients of both Agent schemas. Decision IDs and Markdown records do not need rewriting.
+**Version boundary in 0.7.16.** The binding tag is `lorevise/1`. An otherwise valid manual binding from 0.7.14, or a case result read with `--revision` from that release, is `stale` under this reader. This is not a failed test. Preserve prior reports separately, use one build throughout a run, and capture fresh inputs before testing and ingesting new results. For manual evidence, review the new report before updating the declaration and its fingerprint. Never rebind an old pass just to clear a warning. Check `kind: lorevise.review-handoff` in clients of both Agent schemas. Decision IDs and Markdown records do not need rewriting.
 
 ```yaml
 version: 1
@@ -195,7 +195,7 @@ Use unique invariant IDs per decision and nonempty exact case lists on located t
 
 ### One-step project setup
 
-`setup [DIRECTORY] [--non-interactive] [--preview] [--json] [--ci github|gitlab ...] [--lang en|zh-CN] [--name NAME] [--notes DIR] [--adr-dir DIR] [--target NAME=DIR ...]` is available from [0.7.15](releases/v0.7.15.md). Use a trusted **existing** directory (default: current directory). Alternatively, use `uvx --no-config --isolated --no-cache --from /path/to/lorevise lorevise setup` with a trusted local checkout. The launcher may fetch dependencies; `setup` itself needs neither Git nor network access.
+`setup [DIRECTORY] [--non-interactive] [--preview] [--json] [--ci github|gitlab ...] [--lang en|zh-CN] [--name NAME] [--notes DIR] [--adr-dir DIR] [--target NAME=DIR ...]` is available from [0.7.16](releases/v0.7.16.md). Use a trusted **existing** directory (default: current directory). Alternatively, use `uvx --no-config --isolated --no-cache --from /path/to/lorevise lorevise setup` with a trusted local checkout. The launcher may fetch dependencies; `setup` itself needs neither Git nor network access.
 
 ```sh
 lorevise setup

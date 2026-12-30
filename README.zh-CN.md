@@ -4,7 +4,7 @@
 
 **Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
 
-0.7.15 · Alpha · [发布说明与安装](docs/releases/v0.7.15.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
+0.7.16 · Alpha · [发布说明与安装](docs/releases/v0.7.16.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -112,7 +112,7 @@ lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD --
 
 ## 接入一个新项目
 
-**真实项目。** [安装 Lorevise 0.7.15](docs/releases/v0.7.15.md) 后，在可信项目的根目录运行：
+**真实项目。** [安装 Lorevise 0.7.16](docs/releases/v0.7.16.md) 后，在可信项目的根目录运行：
 
 ```sh
 lorevise setup --lang zh-CN
