@@ -2,9 +2,29 @@
 
 Push a change or open a pull request. No local install, bot or model is required. Start in **Actions → Checks → Summary** for the tested commit. A green test job alone cannot answer which decision was checked or whether a failure returned.
 
+## Choose the right check
+
+These tiers apply to Lorevise's own [Checks](../.github/workflows/ci.yml) workflow, not to the single-target example.
+
+| Event | Checks | Evidence and publication |
+| --- | --- | --- |
+| Non-default branch push | `quick`: Linux 3.12 tests, strict diagnostics, decision review and rules against the default branch's merge base | Scope only. No case comparison, browser run, distribution build or preview. |
+| Pull request | Linux 3.11–3.14, Windows 3.12, full decision review, Chromium and distribution checks | Compare the tested merge revision with trusted history. Attach JSON and the offline board. Never publish history or Pages. |
+| Default-branch push | Same full checks as a PR, without macOS | Only this push can advance history and deploy an opted-in site. |
+| Manual **Checks** run or non-release tag (including `v1.2.3-rc.1`) | Full checks without macOS, even if a manual run selects a stable tag | Preview only. No release verdict. |
+| New stable tag `vX.Y.Z` matching the package version | Full checks first, then macOS 3.12 | `release` requires successful results for the same SHA. No history update, deployment or package publication. |
+
+**Release only.** A new tag with three numeric parts must match `v` plus the version in `pyproject.toml`. A mismatch fails `review` without requesting a macOS runner. No branch (including `main` and `release/*`), pull request, schedule or manual dispatch requests one. A stable tag push must pass the Linux and Windows matrix, review and build before requesting macOS. A green branch therefore says nothing about macOS compatibility.
+
+The `release` summary reports macOS as `passed` only if both the job and suite succeeded, `failed` for an executed suite failure, and `incomplete` for missing execution, setup failure or cancellation. If the whole run is cancelled there may be no verdict. Neither a missing verdict nor an incomplete run is approval. Inspect the job annotations and rerun the original tag workflow on the same SHA if necessary. Do not move the tag or substitute a manual dispatch. See the [release checklist](releasing.md).
+
+Require the full review and Linux/Windows checks on PRs, not `quick`, `macos` or `release`. A green board describes decision evidence, not release readiness. See [LV-08](decisions/22-tiered-ci.md).
+
+## Full review path
+
 ```mermaid
 flowchart LR
-    Push[Push or pull request] --> Inputs[Capture declared inputs]
+    Push[Full review] --> Inputs[Capture declared inputs]
     Inputs --> Tests[Project tests]
     Tests --> Import[Ingest available reports]
     History[Exact trusted push] --> Audit[Strict audit]
@@ -57,7 +77,7 @@ Use the [single-target workflow](../examples/github-actions/ci.yml) as `.github/
 
 The self-check workflow requires a **public, non-fork** repository, a default-branch push and the explicit repository variable `LOREVISE_PUBLISH_PAGES=true`. Configure Pages to build from GitHub Actions, restrict the `github-pages` environment to that branch and review the full public catalog and history first. Do not reuse a site that serves unrelated content. The example template never publishes.
 
-Only the deployment job has Pages and identity-token write permissions. It does not check out or execute project code. It checks that the tested SHA still equals the default-branch tip. If both the matrix and review job succeed, it deploys the single board, not the reports. Otherwise it deploys a minimal failure notice with the SHA and run link. Cancellation, a hosting outage, environment rejection or failed deployment can leave an older page online: compare its displayed SHA with the repository tip and the Actions run. Never use Pages as a merge gate. Disabling the variable stops future publication; to remove a live site, unpublish it separately.
+Only the deployment job has Pages and identity-token write permissions. It does not check out or execute project code. It checks that the tested SHA still equals the default-branch tip. If both the Linux/Windows matrix and full review succeed, it deploys the single board, not the reports. Otherwise it deploys a minimal failure notice with the SHA and run link. Cancellation, a hosting outage, environment rejection or failed deployment can leave an older page online: compare its displayed SHA with the repository tip and the Actions run. Never use Pages as a merge gate. Disabling the variable stops future publication; to remove a live site, unpublish it separately.
 
 ## Acceptance drill
 

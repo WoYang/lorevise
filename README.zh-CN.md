@@ -52,7 +52,7 @@ Windows PowerShell 可将前两行替换为 `py -3.12 -m venv .venv` 和 `.\.ven
 
 ### 团队审计（可选预览）
 
-**提交后去哪里看？** 打开 Actions → Checks → Summary，先核对实际测试的提交，再看新增失败、持续失败、复验通过和再次出现。下载 `decision-board-…`，在原有七个视图里追溯具体决策。首次采样、历史缺失和复验通过分别展示。研发不必安装 Lorevise，也不依赖 AI。PR 只提供预览，不写入主分支历史或发布站点。[接入与验收](docs/continuous-verification.md) · [单目标 CI 模板](examples/github-actions/ci.yml)。
+**提交后去哪里看？** 打开 Actions → Checks → Summary。普通分支推送运行 Linux 测试、决策范围检查和架构规则。PR 和默认分支运行 Linux、Windows、浏览器和构建检查，可下载 `decision-board-…` 和 JSON，对照提交追溯失败、恢复和复发。只有默认分支推送能写入历史或部署站点。`main` 不运行 macOS；只有新建与包版本一致的正式标签 `vX.Y.Z` 时，才必须通过 macOS 验证。研发不必安装 Lorevise，也不依赖 AI。[接入与验收](docs/continuous-verification.md) · [单目标 CI 模板](examples/github-actions/ci.yml)。
 
 **问题修好了，还是验证项被删了？** 在可信 Git 工作区执行 `lorevise audit --since HEAD --strict`，检查已采纳决策是否丢失用例、行为约束或目标，旧记录也适用。完成捕获、测试、导入后，可追加 `--revision BUILD --previous prior.json` 对照上次审计。复核意见、临时例外和规则检查都不改变测试结果。看板中打开「实现与验证」「演进记录」或「跨端一致性」的目标单元格即可追溯验证历史。[操作示例与验收清单](docs/verification.md)。
 

@@ -3,6 +3,8 @@ import io
 import json
 import shutil
 import subprocess
+import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -161,6 +163,128 @@ def test_ci_protects_history_and_pages():
     for step in [history, uploads[-1], pages]:
         assert "github.event_name == 'push'" in step["if"]
         assert "github.event.repository.default_branch" in step["if"]
+
+
+def workflow():
+    path = ROOT / ci_history.WORKFLOW
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+
+def test_ci_limits_branch_pushes_to_scope_and_linux():
+    checks = workflow()
+    jobs = checks["jobs"]
+    assert checks["on"] == {"push": "", "pull_request": "", "workflow_dispatch": ""}
+    quick = jobs["quick"]
+    assert quick["if"] == (
+        "github.event_name == 'push' && github.ref_type == 'branch' && "
+        "github.ref_name != github.event.repository.default_branch"
+    )
+    assert quick["runs-on"] == "ubuntu-latest"
+    commands = "\n".join(step.get("run", "") for step in quick["steps"])
+    for command in ("pytest", "git merge-base", "lorevise review --base", "--rules rules.yml"):
+        assert command in commands
+    for command in ("--revision", "playwright", "release.py", "upload-artifact", "ci_history"):
+        assert command not in str(quick)
+    full = (
+        "github.event_name != 'push' || github.ref_type != 'branch' || "
+        "github.ref_name == github.event.repository.default_branch"
+    )
+    assert jobs["review"]["if"] == jobs["test"]["if"] == full
+    matrix = jobs["test"]["strategy"]["matrix"]
+    assert matrix["os"] == ["ubuntu-latest"]
+    assert matrix["python"] == ["3.11", "3.12", "3.13", "3.14"]
+    assert matrix["include"] == [{"os": "windows-latest", "python": "3.12"}]
+    assert "macos" not in str(matrix)
+    assert "tools/browser_smoke.py" in str(jobs["review"])
+    assert "tools/release.py" in str(jobs["review"])
+
+
+def test_macos_only_runs_for_new_release_tags():
+    jobs = workflow()["jobs"]
+    review = jobs["review"]
+    tag = next(step for step in review["steps"] if step.get("id") == "tag")
+    assert tag["if"] == (
+        "github.event_name == 'push' && github.ref_type == 'tag' && github.event.created"
+    )
+    assert review["outputs"]["release"] == "${{ steps.tag.outputs.release }}"
+    for path in (ROOT / ".github/workflows").glob("*.y*ml"):
+        if path != ROOT / ci_history.WORKFLOW:
+            assert "macos-" not in path.read_text(encoding="utf-8").lower()
+    assert [name for name, job in jobs.items() if "macos-" in str(job)] == ["macos"]
+    macos = jobs["macos"]
+    assert macos["runs-on"] == "macos-latest"
+    assert set(macos["needs"]) == {"test", "review"}
+    assert macos["if"] == "needs.review.outputs.release == 'true'"
+    assert macos["outputs"]["suite"] == "${{ steps.suite.outcome }}"
+    assert "continue-on-error" not in str(macos)
+    assert "upload-artifact" not in str(macos)
+    assert jobs["release"]["if"] == "always() && needs.review.outputs.release == 'true'"
+    assert set(jobs["release"]["needs"]) == {"test", "review", "macos"}
+    assert not jobs["release"]["permissions"]
+    assert "--publish" not in str(jobs)
+
+
+def test_release_tag_matches_package_version(tmp_path, monkeypatch):
+    steps = workflow()["jobs"]["review"]["steps"]
+    step = next(step for step in steps if step.get("id") == "tag")
+    assert step["shell"] == "python"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    stable = f"v{project['version']}"
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    other = (f"{stable}-rc.1", f"{stable}+build", project["version"], "v1.2", "latest")
+    for tag in (*other, "v0.0.0", stable):
+        monkeypatch.setenv("GITHUB_REF_NAME", tag)
+        output.write_text("", encoding="utf-8")
+        process = subprocess.run([sys.executable, "-c", step["run"]], cwd=ROOT, check=False)
+        assert process.returncode == int(tag == "v0.0.0")
+        expected = "release=true" if tag == stable else ""
+        assert output.read_text(encoding="utf-8").strip() == expected
+
+
+def test_release_requires_success_from_every_job(tmp_path, monkeypatch):
+    gate = workflow()["jobs"]["release"]
+    step = gate["steps"][0]
+    assert step["shell"] == "python"
+    monkeypatch.setenv("GITHUB_SHA", REVISION)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    assert step["env"]["SUITE"] == "${{ needs.macos.outputs.suite }}"
+    monkeypatch.setenv("SUITE", "success")
+    for name in gate["needs"]:
+        assert step["env"][name.upper()] == "${{ needs." + name + ".result }}"
+        monkeypatch.setenv(name.upper(), "success")
+    for name in gate["needs"]:
+        for outcome in ("failure", "cancelled", "skipped", "", "success"):
+            monkeypatch.setenv(name.upper(), outcome)
+            process = subprocess.run([sys.executable, "-c", step["run"]], check=False)
+            assert process.returncode == int(outcome != "success")
+
+
+@pytest.mark.parametrize(
+    ("job", "suite", "expected"),
+    [
+        ("success", "success", "passed"),
+        ("failure", "failure", "failed"),
+        ("cancelled", "", "incomplete"),
+        ("failure", "", "incomplete"),
+        ("failure", "skipped", "incomplete"),
+        ("success", "", "incomplete"),
+    ],
+)
+def test_macos_distinguishes_missing_execution(tmp_path, monkeypatch, job, suite, expected):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("GITHUB_SHA", REVISION)
+    monkeypatch.setenv("TEST", "success")
+    monkeypatch.setenv("REVIEW", "success")
+    monkeypatch.setenv("MACOS", job)
+    monkeypatch.setenv("SUITE", suite)
+    step = workflow()["jobs"]["release"]["steps"][0]
+    assert step["shell"] == "python"
+    process = subprocess.run([sys.executable, "-c", step["run"]], check=False)
+    assert process.returncode == int(expected != "passed")
+    text = summary.read_text(encoding="utf-8")
+    assert f"macOS: {expected}" in text and REVISION in text
 
 
 def test_ci_replays_verified_observations_and_keeps_failures(config, add, monkeypatch, actions):
