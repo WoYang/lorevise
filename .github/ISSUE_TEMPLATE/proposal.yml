@@ -1,0 +1,19 @@
+name: Change proposal
+description: Suggest a workflow, format or interface change.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What decision is difficult to review today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility, privacy and verification considerations

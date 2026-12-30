@@ -1,0 +1,8 @@
+version: 1
+name: Lorevise
+sources:
+  - path: docs/decisions
+targets:
+  core: .
+  board: .
+  release: .

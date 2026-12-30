@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="836" viewBox="0 0 1000 836" role="img" aria-labelledby="title description" xml:lang="zh-CN">
+  <title id="title">Lorevise · 单个声明目标的验证状态判定图</title>
+  <desc id="description">对声明的目标依次检查不适用、文件缺失、未声明报告、未绑定指纹和指纹不符。只有绑定匹配时才保留报告声称的结果。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 9 4.5 0 9Z" fill="#92583c"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #554341 }
+    .heading { font-weight: 660; font-size: 19px; fill: #302329 }
+    .key, .tag { font: 600 15px ui-monospace, monospace; fill: #913913 }
+    .tag { text-anchor: middle }
+    g rect { fill: #fff; stroke: #dfcec5 }
+    .dark rect { fill: #34262b; stroke: #34262b }
+    .dark text { fill: #f8e8df }
+    .dark .heading { fill: #fff; font-size: 21px }
+    .dark .key { fill: #ffbf93 }
+    .peach rect { fill: #ffe8d7; stroke: #efba95 }
+    .rose rect { fill: #ffefee; stroke: #e3aba7 }
+    .rose .key { fill: #992637 }
+    .mint rect { fill: #e2f4ec; stroke: #96cbb9 }
+    .mint .key { fill: #065b48 }
+    .wire, .exception { fill: none; stroke: #92583c; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow) }
+    .exception { stroke-dasharray: 5 4 }
+  </style>
+  <rect x="1" y="1" width="998" height="834" rx="21" fill="#fff8f3" stroke="#ead9cf"/>
+  <g id="start" class="dark" transform="translate(24 20)">
+    <rect width="952" height="107" rx="14"/>
+    <text class="key" x="19" y="27">catalog.py · observe → Observation.verification</text>
+    <text class="heading" x="19" y="56">每个已声明的目标分别判定，命中即停止</text>
+    <text x="19" y="84">从上到下依次检查，满足条件则读取右侧结果；否则继续向下。这里不运行测试，也不判断线上实际行为。</text>
+  </g>
+  <path class="wire" d="M228 130V155"/>
+  <g id="test-1" class="plain" transform="translate(24 158)">
+    <rect width="408" height="80" rx="14"/>
+    <text class="heading" x="19" y="31">明确排除这个目标？</text>
+    <text x="19" y="58">state: not-applicable</text>
+  </g>
+  <path class="wire" d="M432 202H513"/>
+  <text class="tag" x="474" y="192">是</text>
+  <g id="state-1" class="plain" transform="translate(516 158)">
+    <rect width="460" height="80" rx="14"/>
+    <text class="key" x="19" y="31">not-applicable</text>
+    <text x="19" y="58">未声明的目标不属于此类，看板将其展示为未知。</text>
+  </g>
+  <path class="wire" d="M228 238V263"/>
+  <g id="test-2" class="plain" transform="translate(24 266)">
+    <rect width="408" height="80" rx="14"/>
+    <text class="heading" x="19" y="31">目标根目录或引用文件缺失？</text>
+    <text x="19" y="58">被引用的空文件也视为缺失。</text>
+  </g>
+  <path class="wire" d="M432 310H513"/>
+  <text class="tag" x="474" y="300">是</text>
+  <g id="state-2" class="rose" transform="translate(516 266)">
+    <rect width="460" height="80" rx="14"/>
+    <text class="key" x="19" y="31">missing → missing-link</text>
+    <text x="19" y="58">错误：先定位缺失项，不能拿旧结果作证。</text>
+  </g>
+  <path class="wire" d="M228 346V371"/>
+  <g id="test-3" class="plain" transform="translate(24 374)">
+    <rect width="408" height="80" rx="14"/>
+    <text class="heading" x="19" y="31">没有声明 evidence？</text>
+    <text x="19" y="58">区分是否声明了测试文件。</text>
+  </g>
+  <path class="wire" d="M432 418H513"/>
+  <text class="tag" x="474" y="408">是</text>
+  <g id="state-3" class="plain" transform="translate(516 374)">
+    <rect width="460" height="80" rx="14"/>
+    <text class="key" x="19" y="31">linked  /  unverified</text>
+    <text x="19" y="58">有测试为 linked，无测试为 unverified。均未报告结果。</text>
+  </g>
+  <path class="wire" d="M228 454V479"/>
+  <g id="test-4" class="plain" transform="translate(24 482)">
+    <rect width="408" height="80" rx="14"/>
+    <text class="heading" x="19" y="31">已声明报告但未提供指纹？</text>
+    <text x="19" y="58">结果尚未绑定到当前声明与文件。</text>
+  </g>
+  <path class="wire" d="M432 526H513"/>
+  <text class="tag" x="474" y="516">是</text>
+  <g id="state-4" class="peach" transform="translate(516 482)">
+    <rect width="460" height="80" rx="14"/>
+    <text class="key" x="19" y="31">unbound</text>
+    <text x="19" y="58">告警：先核对报告、命令和运行环境，再考虑绑定。</text>
+  </g>
+  <path class="wire" d="M228 562V587"/>
+  <g id="test-5" class="plain" transform="translate(24 590)">
+    <rect width="408" height="80" rx="14"/>
+    <text class="heading" x="19" y="31">记录的指纹与本次计算不同？</text>
+    <text x="19" y="58">比较意图、目标声明和引用文件字节。</text>
+  </g>
+  <path class="wire" d="M432 634H513"/>
+  <text class="tag" x="474" y="624">是</text>
+  <g id="state-5" class="peach" transform="translate(516 590)">
+    <rect width="460" height="80" rx="14"/>
+    <text class="key" x="19" y="31">stale</text>
+    <text x="19" y="58">告警：输入变化不等于测试失败，需重新核实。</text>
+  </g>
+  <path class="wire" d="M228 670V699"/>
+  <g id="bound" class="mint" transform="translate(24 702)">
+    <rect width="952" height="107" rx="14"/>
+    <text class="key" x="19" y="27">以上均为否  /  指纹匹配</text>
+    <text class="heading" x="19" y="56">reported-passed   ·   reported-failed   ·   reported-blocked</text>
+    <text x="19" y="84">仅表示报告声称的结果。报告失败或受阻时，记录会带告警并退出默认搜索；报告通过也不能替代本次验证。</text>
+  </g>
+</svg>

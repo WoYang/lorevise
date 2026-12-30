@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="890" viewBox="0 0 1000 890" role="img" aria-labelledby="title description" xml:lang="zh-CN">
+  <title id="title">Lorevise 项目框架图 · 从工作区到评审输出</title>
+  <desc id="description">命令行从工作区解析决策，校验关系并逐目标核查文件。输入不合法时停止加载。记录包含原始意图、生效状态、目标观察和诊断。默认搜索筛选记录，导出保留完整目录。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 9 4.5 0 9Z" fill="#92583c"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #554341 }
+    .heading { font-weight: 660; font-size: 19px; fill: #302329 }
+    .key, .tag { font: 600 15px ui-monospace, monospace; fill: #913913 }
+    .tag { text-anchor: middle }
+    g rect { fill: #fff; stroke: #dfcec5 }
+    .dark rect { fill: #34262b; stroke: #34262b }
+    .dark text { fill: #f8e8df }
+    .dark .heading { fill: #fff; font-size: 21px }
+    .dark .key { fill: #ffbf93 }
+    .peach rect { fill: #ffe8d7; stroke: #efba95 }
+    .rose rect { fill: #ffefee; stroke: #e3aba7 }
+    .rose .key { fill: #992637 }
+    .mint rect { fill: #e2f4ec; stroke: #96cbb9 }
+    .mint .key { fill: #065b48 }
+    .wire, .exception { fill: none; stroke: #92583c; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow) }
+    .exception { stroke-dasharray: 5 4 }
+  </style>
+  <rect x="1" y="1" width="998" height="888" rx="21" fill="#fff8f3" stroke="#ead9cf"/>
+  <g id="entry" class="dark" transform="translate(24 20)">
+    <rect width="952" height="107" rx="14"/>
+    <text class="key" x="19" y="27">01   cli.py · run → Catalog.load</text>
+    <text class="heading" x="19" y="56">从当前工作区读取，不依赖上一次导出</text>
+    <text x="19" y="84">以 lorevise.yml 所在目录为根。只有 init 创建起始文件；查询、检查和导出都会重新加载工作区。</text>
+  </g>
+  <path class="wire" d="M336 127V159"/>
+  <g id="parse" class="peach" transform="translate(24 162)">
+    <rect width="624" height="132" rx="14"/>
+    <text class="key" x="19" y="27">02   parse.py · parse_note → model.py · Decision</text>
+    <text class="heading" x="19" y="56">将两种 Markdown 记录解析为统一模型</text>
+    <text x="19" y="84">sources 指定原生记录或 ADR 目录，targets 将目标编号映射到根路径。</text>
+    <text x="19" y="109">Decision 保存意图与关系；Link 声明目标路径与可选的 Evidence。</text>
+  </g>
+  <path class="exception" d="M648 228H677"/>
+  <g id="load-error" class="rose" transform="translate(680 162)">
+    <rect width="296" height="132" rx="14"/>
+    <text class="key" x="19" y="27">停止加载   exit 2</text>
+    <text class="heading" x="19" y="56">输入不合法</text>
+    <text x="19" y="84">路径非法、编号重复、关系成环</text>
+    <text x="19" y="109">或引用了未声明的目标。</text>
+  </g>
+  <path class="wire" d="M336 294V307Q336 314 329 314H261Q254 314 254 321V331"/>
+  <path class="wire" d="M336 294V307Q336 314 343 314H739Q746 314 746 321V331"/>
+  <g id="relations" class="plain" transform="translate(24 334)">
+    <rect width="460" height="157" rx="14"/>
+    <text class="key" x="19" y="27">03A  catalog.py · resolve_graph</text>
+    <text class="heading" x="19" y="56">哪些决策仍然生效？</text>
+    <text x="19" y="84">对 depends_on 与 supersedes 合并排序并检查环。</text>
+    <text x="19" y="109">仅已采纳或已被取代的后继能使前序决策失效。</text>
+    <text x="19" y="134">提案不生效；缺失的引用编号记为 broken-reference。</text>
+  </g>
+  <g id="targets" class="plain" transform="translate(516 334)">
+    <rect width="460" height="157" rx="14"/>
+    <text class="key" x="19" y="27">03B  catalog.py · observe</text>
+    <text class="heading" x="19" y="56">每个目标提供了什么依据？</text>
+    <text x="19" y="84">按目标根目录核查所列源文件、测试和报告。</text>
+    <text x="19" y="109">若有报告，比较绑定的指纹与本次计算结果。</text>
+    <text x="19" y="134">输出 Observation，不执行测试，也不推断行为。</text>
+  </g>
+  <path class="wire" d="M254 491V528"/>
+  <path class="wire" d="M746 491V528"/>
+  <g id="record" class="mint" transform="translate(24 531)">
+    <rect width="952" height="132" rx="14"/>
+    <text class="key" x="19" y="27">04   model.py · Record → Catalog.records</text>
+    <text class="heading" x="19" y="56">按编号汇总，分开保留原始声明、生效状态和诊断</text>
+    <text x="19" y="84">decision 原始记录  ·  effective 生效状态  ·  successors 后继  ·  observations 各目标观察  ·  findings 诊断</text>
+    <text x="19" y="109">默认搜索按 Record.current 筛选。报告过期的已采纳决策不会被推荐，但仍可在看板中复核。</text>
+  </g>
+  <path class="wire" d="M500 663V675Q500 682 493 682H179Q172 682 172 689V700"/>
+  <path class="wire" d="M500 663V700"/>
+  <path class="wire" d="M500 663V675Q500 682 507 682H821Q828 682 828 689V700"/>
+  <g id="queries" class="plain" transform="translate(24 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05A  检索</text>
+    <text class="heading" x="19" y="56">获取少量候选记录</text>
+    <text x="19" y="84">search 默认筛选可参考记录</text>
+    <text x="19" y="109">related 与 show 仍可查历史</text>
+    <text x="19" y="134">impact 反查引用，不推断调用</text>
+  </g>
+  <g id="checks" class="plain" transform="translate(352 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05B  诊断</text>
+    <text class="heading" x="19" y="56">检查声明和证据</text>
+    <text x="19" y="84">check 遇到错误返回 1</text>
+    <text x="19" y="109">--strict 遇到告警也返回 1</text>
+    <text x="19" y="134">fingerprint 只输出，不回写</text>
+  </g>
+  <g id="export" class="plain" transform="translate(680 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05C  Catalog.export</text>
+    <text class="heading" x="19" y="56">导出完整快照</text>
+    <text x="19" y="84">index → index.json</text>
+    <text x="19" y="109">board → 七视图离线 HTML</text>
+    <text x="19" y="134">两种输出独立生成，互不依赖。</text>
+  </g>
+</svg>

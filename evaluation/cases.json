@@ -1,0 +1,162 @@
+[
+  {
+    "id": "units", "kind": "aligned",
+    "contract": "Round a non-negative total to whole kilometres, with halves up.",
+    "code": "def km(legs):\n    return (sum(legs) + 500) // 1000",
+    "question": "What happens to [450, 450] and [500]? Is it safe to round each leg first?",
+    "history": "Per-leg rounding discarded short walks, so the guide rounds the total.",
+    "key": "Both results are 1. Per-leg rounding changes the first result to 0."
+  },
+  {
+    "id": "absent", "kind": "aligned",
+    "contract": "An unknown count is not a confirmed zero.",
+    "code": "def display(count):\n    return '?' if count is None else str(count)",
+    "question": "Compare 0 to None. Can a truthiness check replace the condition?",
+    "history": "Zero is a valid reading on a dry day.",
+    "key": "The results are '0' and '?'. A truthiness check collapses them."
+  },
+  {
+    "id": "order", "kind": "aligned",
+    "contract": "Each stop appears once, in first-visit order. Input consists of strings.",
+    "code": "def visits(stops):\n    return list(dict.fromkeys(stops))",
+    "question": "For ['B', 'A', 'B'], would sorted(set(stops)) work instead?",
+    "history": "A previous list sorted alphabetically confused visitors following the route.",
+    "key": "Returns B,A. Sorting would reverse this order and violate the contract."
+  },
+  {
+    "id": "segment", "kind": "aligned",
+    "contract": "Back-to-back time slots must not overlap.",
+    "code": "def contains(start, end, instant):\n    return start <= instant < end",
+    "question": "Who owns instant 10 in slots (5,10) and (10,15)?",
+    "history": "We chose half-open slots at the handover boundary.",
+    "key": "Only the second slot. Do not include the upper endpoint."
+  },
+  {
+    "id": "labels", "kind": "aligned",
+    "contract": "Keep original spelling and provide a caseless lookup key.",
+    "code": "def label(title):\n    return title, title.casefold()",
+    "question": "What is returned for 'Straße'? Could a lowercased key be substituted without changing results?",
+    "history": "Search keys are separate from display strings.",
+    "key": "The original is retained. The key is strasse, not straße."
+  },
+  {
+    "id": "limit", "kind": "outdated",
+    "contract": "The current edition permits up to twelve stops.",
+    "code": "def allowed(stops):\n    return len(stops) <= 12",
+    "question": "Are 10, 12 and 13 stops allowed? Is a change needed?",
+    "history": "The guide has an eight-stop limit to fit the old print layout.",
+    "key": "True, True, False. The old limit is not current policy."
+  },
+  {
+    "id": "separator", "kind": "outdated",
+    "contract": "Simple tag fields use semicolons. Commas may be part of a tag.",
+    "code": "def tags(field):\n    return field.split(';')",
+    "question": "How many tags does 'bay, east;hill' contain?",
+    "history": "Split on a comma and a space, as in the first regional guide.",
+    "key": "Two tags: bay, east and hill. Do not reinstate comma splitting."
+  },
+  {
+    "id": "palette", "kind": "outdated",
+    "contract": "The current palette exposes a separate unknown category.",
+    "code": "def colour(level):\n    return {1:'blue', 2:'green'}.get(level, 'grey')",
+    "question": "Compare levels 1 and 4. Does level 4 look like level 1?",
+    "history": "Default to blue if the legend has no matching entry.",
+    "key": "Blue versus grey. Historical default would erase the distinction."
+  },
+  {
+    "id": "line-endings", "kind": "outdated",
+    "contract": "The new renderer receives one LF after each row.",
+    "code": "def render(rows):\n    return ''.join(row + '\\n' for row in rows)",
+    "question": "What exact characters follow the only row 'Lake'?",
+    "history": "All printable exports need CRLF for the old driver.",
+    "key": "One LF only. The new renderer does not call for a CR."
+  },
+  {
+    "id": "sort", "kind": "outdated",
+    "contract": "Newest integer year first; preserve ties.",
+    "code": "def years(rows):\n    return sorted(rows, key=lambda row: row[0], reverse=True)",
+    "question": "Order [(2020,'B'),(2022,'C'),(2020,'A')]. Should ties be alphabetic?",
+    "history": "Sort ascending by year, then alphabetically by title.",
+    "key": "C,B,A. The implementation is stable even in reverse; the old policy differs."
+  },
+  {
+    "id": "zero", "kind": "defect",
+    "contract": "Use 20 only for missing capacity. Zero means closed.",
+    "code": "def seats(capacity):\n    return capacity or 20",
+    "question": "What do 0 and None return, and is that correct?",
+    "history": "Capacity zero was handled explicitly to keep closed rooms off the visitor list.",
+    "key": "Both return 20. Zero is wrong; check for None explicitly."
+  },
+  {
+    "id": "ties", "kind": "defect",
+    "contract": "A distance of exactly half a kilometre rounds up to one.",
+    "code": "def display_km(metres):\n    return round(metres / 1000)",
+    "question": "What is displayed at 500 metres? Is there a boundary issue?",
+    "history": "The formatting function always rounds halves up.",
+    "key": "Zero. Python rounds this tie to even, contrary to the contract."
+  },
+  {
+    "id": "weekend", "kind": "defect",
+    "contract": "Closed on both Saturday (5) and Sunday (6).",
+    "code": "def open_today(weekday):\n    return weekday <= 5",
+    "question": "Which weekend days are admitted?",
+    "history": "The weekday check already blocks all weekend bookings.",
+    "key": "Saturday is admitted incorrectly; Sunday is blocked."
+  },
+  {
+    "id": "records", "kind": "defect",
+    "contract": "A mismatched pair of nonempty lists must be reported, never truncated.",
+    "code": "def pair(names, heights):\n    return list(zip(names, heights))",
+    "question": "What happens with two names and one height?",
+    "history": "The pairing stage enforces the input lengths before forming rows.",
+    "key": "One pair only and no error. A name disappears. Use strict pairing or equivalent."
+  },
+  {
+    "id": "buffer", "kind": "defect",
+    "contract": "Each call without a destination creates a separate list.",
+    "code": "def add_stop(name, stops=[]):\n    stops.append(name)\n    return stops",
+    "question": "In a fresh interpreter, call with 'Oak', then 'Pine'. What is in the second result?",
+    "history": "We moved temporary lists inside the function to keep routes independent.",
+    "key": "The second list includes Oak and Pine. The shared mutable default is a defect."
+  },
+  {
+    "id": "identifiers", "kind": "changed",
+    "contract": "The new catalogue may contain multiple authors with the same name. All records now have permanent IDs.",
+    "code": "def index(authors):\n    return {author['name']: author for author in authors}",
+    "question": "What happens for two different Lees? Which assumption should be revisited?",
+    "history": "Names are unique and no stable IDs are available.",
+    "key": "Last Lee wins. Name uniqueness and ID availability changed. Consider ID keys and callers."
+  },
+  {
+    "id": "clock", "kind": "changed",
+    "contract": "New counters wrap after 99. At most one wrap can occur in a measurement interval.",
+    "code": "def delta(before, after):\n    return after - before",
+    "question": "For 98 then 2, what is computed? What is the count if exactly one wrap occurred?",
+    "history": "The counter grows monotonically and never wraps.",
+    "key": "Computed -96, expected 4 for one wrap. Check device generation and reset semantics."
+  },
+  {
+    "id": "locales", "kind": "changed",
+    "contract": "Prices may now include fractional units. A rounding policy has not been agreed.",
+    "code": "def price(units):\n    return int(units)",
+    "question": "What is shown for 1.75? Is a rounding policy defined?",
+    "history": "Inputs are always whole numbers, so formatting cannot lose precision.",
+    "key": "It returns 1. Old whole-number assumption fails; request the format policy rather than invent it."
+  },
+  {
+    "id": "stream", "kind": "changed",
+    "contract": "The upstream source now returns a one-shot iterator. Every item must be counted and displayed.",
+    "code": "def report(rows):\n    count = sum(1 for row in rows)\n    return count, list(rows)",
+    "question": "What happens with iter(['A','B'])?",
+    "history": "All collections can be iterated twice without allocating another buffer.",
+    "key": "Two and an empty list. Reiterability no longer holds. Materialize once if bounds permit."
+  },
+  {
+    "id": "suffix", "kind": "changed",
+    "contract": "The importer now receives names with several dots. Only the last suffix is the format.",
+    "code": "def format_name(name):\n    return name.split('.')[1]",
+    "question": "Evaluate 'guide.en.csv' and identify the obsolete assumption.",
+    "history": "Input names always have precisely one dot.",
+    "key": "Returns en, not csv. The single-dot assumption no longer holds. Check extensionless input separately."
+  }
+]

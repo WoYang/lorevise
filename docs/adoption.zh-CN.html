@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Lorevise · 工程决策看板实施与验收方案</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f6f7f1;
+        --ink: #153c32;
+        --detail: #47645b;
+        --muted: #566e66;
+        --green: #006451;
+        --accent: #dcf7a6;
+        --soft: #e8f3e9;
+        --line: #d5dfd8;
+        --warm: #fff2df;
+        --rust: #903f18;
+        font:
+          16px/1.8 system-ui,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .shell {
+        width: min(1080px, 90%);
+        margin: auto;
+      }
+      header {
+        background: var(--ink);
+        color: white;
+        padding: 30px 0 48px;
+      }
+      header .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      header b {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 22px;
+      }
+      header small,
+      .number {
+        letter-spacing: 0.08em;
+        font:
+          600 13px/1.5 ui-monospace,
+          monospace;
+      }
+      header small {
+        color: var(--accent);
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 56px);
+        letter-spacing: -0.04em;
+        line-height: 1.2;
+        margin: 44px 0 18px;
+      }
+      header p {
+        max-width: 750px;
+        color: #deece3;
+        font-size: 18px;
+        margin: 0;
+      }
+      header strong {
+        color: var(--accent);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      a {
+        color: var(--green);
+        text-underline-offset: 4px;
+      }
+      nav a {
+        font-size: 14px;
+        text-decoration: none;
+        font-weight: 650;
+      }
+      nav a:hover {
+        text-decoration: underline;
+      }
+      section {
+        padding: 42px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 {
+        font-size: clamp(23px, 3vw, 32px);
+        letter-spacing: -0.02em;
+        margin: 6px 0 18px;
+        line-height: 1.35;
+      }
+      h3 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 8px 0 12px;
+      }
+      .number {
+        color: var(--green);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 18px;
+      }
+      .two {
+        grid-template-columns: 1fr 1fr;
+      }
+      article {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: white;
+        padding: 22px;
+      }
+      article p {
+        margin: 0;
+        color: var(--detail);
+      }
+      article strong {
+        color: var(--green);
+      }
+      aside {
+        border-radius: 12px;
+        padding: 20px 24px;
+        background: var(--soft);
+        margin: 18px 0 0;
+      }
+      aside p {
+        margin: 0;
+      }
+      .stop {
+        background: var(--warm);
+        color: var(--rust);
+      }
+      .matrix {
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        background: white;
+        text-align: left;
+        font-size: 15px;
+      }
+      th,
+      td {
+        padding: 15px 18px;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      thead th {
+        background: #deece1;
+        color: var(--green);
+      }
+      tbody th {
+        width: 17%;
+        color: var(--green);
+      }
+      tbody tr + tr {
+        border-top: 1px solid var(--line);
+      }
+      td {
+        color: var(--detail);
+      }
+      td:nth-child(2) {
+        width: 38%;
+      }
+      li + li {
+        margin-top: 10px;
+      }
+      ol,
+      ul {
+        padding-left: 1.5em;
+        margin: 10px 0;
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        background: #173a33;
+        color: #ecf6e7;
+        border-radius: 12px;
+        padding: 20px 24px;
+        white-space: pre-wrap;
+        line-height: 1.7;
+        margin-bottom: 0;
+      }
+      footer {
+        padding: 26px 0 42px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .small {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      @media (max-width: 740px) {
+        .grid,
+        .two {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding: 24px 0 32px;
+        }
+        header small {
+          font-size: 11px;
+        }
+        h1 {
+          margin-top: 28px;
+        }
+        nav {
+          gap: 8px 18px;
+        }
+        section {
+          padding: 30px 0;
+        }
+        article {
+          padding: 18px;
+        }
+        table,
+        tbody,
+        tr,
+        th,
+        td {
+          display: block;
+        }
+        thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          clip-path: inset(50%);
+          overflow: hidden;
+        }
+        tbody th,
+        td,
+        td:nth-child(2) {
+          width: 100%;
+          padding: 0;
+        }
+        tbody th {
+          font-size: 17px;
+        }
+        tr {
+          padding: 15px 18px;
+        }
+        td {
+          margin-top: 8px;
+        }
+        td:last-child {
+          font-size: 14px;
+          color: var(--green);
+        }
+        pre,
+        aside {
+          padding: 16px;
+        }
+        header p {
+          font-size: 16px;
+        }
+      }
+      @media print {
+        @page {
+          margin: 15mm;
+        }
+        body,
+        header {
+          background: white;
+          color: #112d26;
+          font-size: 10pt;
+        }
+        .shell {
+          width: 100%;
+        }
+        header {
+          padding: 0;
+        }
+        header small,
+        header strong,
+        header p,
+        pre {
+          color: #112d26;
+        }
+        h1 {
+          font-size: 26pt;
+          margin: 20px 0;
+        }
+        h2 {
+          font-size: 17pt;
+        }
+        nav {
+          display: none;
+        }
+        section {
+          padding: 20px 0;
+        }
+        h2,
+        h3,
+        .number {
+          break-after: avoid;
+        }
+        tr,
+        article,
+        aside,
+        pre {
+          break-inside: avoid;
+        }
+        .matrix {
+          overflow: visible;
+        }
+        table {
+          font-size: 10pt;
+        }
+        td,
+        th,
+        article,
+        aside {
+          padding: 10px;
+        }
+        pre {
+          background: var(--soft);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="shell">
+        <div class="top">
+          <b
+            ><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+              <rect width="36" height="36" rx="10" fill="#dcf7a6" />
+              <path
+                d="M9 9h10l8 8-8 10H9l8-10zM9 9v18"
+                stroke="#153c32"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+                fill="none"
+              /></svg
+            >Lorevise</b
+          ><small>ADOPTION GUIDE / 01</small>
+        </div>
+        <h1>工程决策看板实施与验收方案</h1>
+        <p>
+          <strong>先独立核对实现，再查当时为什么这样做。</strong>
+          从一个可撤回的小范围试点开始，检验历史决策能否减少误判、重复讨论与返工。不能用检索量代替工程收益。
+        </p>
+      </div>
+    </header>
+    <main class="shell">
+      <nav aria-label="目录">
+        <a href="#problem">01 现状</a><a href="#views">02 七个视图</a><a href="#workflow">03 复核流程</a
+        ><a href="#plan">04 实施计划</a><a href="#measure">05 收益评估</a
+        ><a href="#gate">06 验收与退出</a>
+      </nav>
+      <section id="problem">
+        <div class="number">01 / PROBLEM</div>
+        <h2>先确认团队是否真的遇到这些问题</h2>
+        <p>
+          以下是待验证的场景，不是对某个项目的审计结论。试点前由评审者抽取近期真实任务，记录发生频次、核查耗时和后果；如果没有明显问题，不必搭建额外流程。
+        </p>
+        <div class="grid">
+          <article>
+            <h3>代码留下结果，原因丢了</h3>
+            <p>维护者知道算法写在哪里，却不知道一条看似合理的简化为什么会出错。每轮评审又从头讨论。</p>
+          </article>
+          <article>
+            <h3>文档写得比实现更肯定</h3>
+            <p>
+              旧记录可能描述当时计划，而不是今天的行为。人或 Agent 先读结论，容易只寻找支持它的证据。
+            </p>
+          </article>
+          <article>
+            <h3>同一规则，证据不对齐</h3>
+            <p>某个实现有报告，另一个只存在测试代码。若用一个“已完成”覆盖两者，差异会在交付后才暴露。</p>
+          </article>
+        </div>
+        <aside>
+          <p>
+            <strong>示例：</strong>两段步道各 450 米。若先各自取整再相加，结果为 0
+            公里；若合计后再取整，则为 1
+            公里。代码能回答当前用哪种算法，历史能解释选择的原因，边界测试和运行报告才说明哪些场景被验证过。
+          </p>
+        </aside>
+      </section>
+      <section id="views">
+        <div class="number">02 / REVIEW QUESTIONS</div>
+        <h2>一组决策记录，七种评审入口</h2>
+        <p>先选中一条记录，用编号旁的「切换视图」从不同角度核对。只需解释现行规则时，复制引用即可。记录有疑点时提出复核，有新的长期取舍时再提出替代。草案单独保存，采纳由人决定。</p>
+        <div class="matrix">
+          <table>
+            <thead>
+              <tr>
+                <th>视图</th>
+                <th>解决的问题</th>
+                <th>评审动作与边界</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">架构约束</th>
+                <td>哪些已采纳的规则优先复核？</td>
+                <td>筛选高风险或待复核项，从目标摘要查看依据，再打开目标版本代码。已采纳不等于已实现。</td>
+              </tr>
+              <tr>
+                <th scope="row">决策目录</th>
+                <td>搜索结果太多，找不到原文和适用范围。</td>
+                <td>按领域或状态筛选，确认原始路径、负责人和前提。可新建提案，或手选数条记录预览给 Agent 的上下文。</td>
+              </tr>
+              <tr>
+                <th scope="row">演进时间线</th>
+                <td>评审引用旧方案，却不知道已被取代。</td>
+                <td>对照新旧决策和复核记录。区分提议与已生效的替代，不能从记录日期推断上线日期。</td>
+              </tr>
+              <tr>
+                <th scope="row">避坑依据</th>
+                <td>曾经失败的方案被反复提出。</td>
+                <td>切换备选方案与决策正文，检查反例和重评条件。前提改变时重新评估。</td>
+              </tr>
+              <tr>
+                <th scope="row">跨端一致性</th>
+                <td>不同目标的实现声明与验证程度混在一起。</td>
+                <td>选择矩阵单元格，对照源文件、测试和报告。按目标提出复核，再用相同输入实测行为。</td>
+              </tr>
+              <tr>
+                <th scope="row">影响分析</th>
+                <td>修改一项规则后，遗漏依赖方。</td>
+                <td>实线表示依赖，虚线表示取代或替代提案。选择节点继续追踪，再核查实际调用路径。</td>
+              </tr>
+              <tr>
+                <th scope="row">决策健康度</th>
+                <td>路径删除了，或者报告已经不适用。</td>
+                <td>按告警逐项定位目标，修复断链，调查指纹变化，必要时重跑验证。无告警不代表语义正确。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="workflow">
+        <div class="number">03 / CODE FIRST</div>
+        <h2>让每一条历史结论都可以被反驳</h2>
+        <ol>
+          <li>
+            <strong>独立判断。</strong
+            >固定代码版本、有效契约、配置和输入，先记录实际实现、边界反例、未知项。未复现的运行行为不写成已验证事实。
+          </li>
+          <li>
+            <strong>按需查询。</strong
+            >先按文件定位，或检索不超过三条相关引用。只打开相关记录。不得把整份索引作为常驻提示词或仓库指令。
+          </li>
+          <li>
+            <strong>寻找相反证据。</strong
+            >对比既有意图、当前实现和测试报告。若冲突，分别考虑历史过期、实现缺陷、契约改变、证据不足。重要分歧交由领域负责人裁决。
+          </li>
+          <li>
+            <strong>同步维护。</strong
+            >变更规则时保留原文，通过新记录声明替代关系。关联文件变化后，先复核或重跑，再重新绑定报告。禁止无条件刷新指纹。
+          </li>
+        </ol>
+        <pre><code>lorevise related guide/route.py -c examples/trails/lorevise.yml
+lorevise show TRAIL-02 -c examples/trails/lorevise.yml
+lorevise check -c examples/trails/lorevise.yml
+lorevise board --lang zh-CN -c examples/trails/lorevise.yml --force</code></pre>
+        <p class="small">
+          从已安装工具的源码根目录运行。示例故意保留两条缺测试告警。看板是生成时的快照，改动后重新生成。指纹只覆盖声明的输入。
+        </p>
+      </section>
+      <section id="plan">
+        <div class="number">04 / DELIVERY</div>
+        <h2>建议用四周验证，达标后再迁移</h2>
+        <p>
+          这是建议排期，不是已完成的试点。选择一个可以公开或获准使用的独立样本。只复用通用工具、配置结构和验收方法，不跨项目搬运决策内容。
+        </p>
+        <div class="matrix">
+          <table>
+            <thead>
+              <tr>
+                <th>阶段与负责人</th>
+                <th>执行任务</th>
+                <th>交付物与验收条件</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">第 1 周<br />领域负责人</th>
+                <td>
+                  选一个边界明确的模块、两个目标和一名独立评审者。抽取高频、易错任务，记录无看板基准，预登记停止条件。
+                </td>
+                <td>
+                  试点清单、当前契约、基准计时表。选择 5–10 条有反例或取舍的决策，拒绝全量文档搬迁。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">第 2 周<br />工具维护者与测试负责人</th>
+                <td>
+                  安装
+                  CLI，配置文档目录和目标根路径，关联源码和测试。手工核对报告，再生成七个视图。先以非强制方式运行检查。
+                </td>
+                <td>
+                  在隔离副本中模拟源码变化、路径删除、提案替代、报告变化。分别看到失效、断链、旧规则保留和重新复核提示。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">第 3 周<br />实验执行者与盲评者</th>
+                <td>
+                  用 20
+                  个合成任务分别运行无历史、先历史、先代码三组。隔离会话，固定版本、工具和预算。保留初答与最终答。
+                </td>
+                <td>
+                  60
+                  份双轮记录。评审者按同一标准记录正确性、漏报、错误建议与用时；对答案反转逐例分析。生成题包不等于完成实验。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">第 4 周<br />试点负责人</th>
+                <td>
+                  在获准的真实任务中复测，统计查找、维护、评审与返工；验证另一个干净工作区只需换配置和记录。
+                </td>
+                <td>
+                  按任务配对的复盘表、净收益估算和是否推广的书面结论。若样本不足或存在新增严重误判，延长验证或停止。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">通过后<br />目标项目维护者</th>
+                <td>固定工具版本，独立建立记录，先旁路运行。连续两个迭代复审告警原因和维护成本。</td>
+                <td>
+                  只在团队接受的范围内启用严格检查。保留一键停用 CI
+                  步骤和删除快照的操作说明，不把历史提示设为默认。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="measure">
+        <div class="number">05 / MEASUREMENT</div>
+        <h2>先测质量，再谈效率</h2>
+        <div class="grid two">
+          <article>
+            <h3>短期 · 单次评审</h3>
+            <p>
+              衡量首次定位有效证据的时间、总耗时、正确率、漏报、错误建议和初答被带偏的次数。单独看过时历史和真实缺陷，不用总体平均值掩盖风险。
+            </p>
+          </article>
+          <article>
+            <h3>长期 · 跨迭代维护</h3>
+            <p>
+              追踪重复讨论、相似缺陷复发、跨目标差异、失效记录修复时间。把撰写、更新、培训、误告警排查和补充验证全部计入成本。
+            </p>
+          </article>
+        </div>
+        <aside>
+          <p>
+            <strong>周期净节省工时</strong> = 同类任务基准总工时 − 试点实际总工时 −
+            额外维护与培训工时。两组均包含评审与返工，避免重复计费。对任务难度分层，报告样本数、中位数和极端个案。没有实测数据前，净收益未知。
+          </p>
+        </aside>
+        <p>
+          三组对照只能初步验证阅读顺序的影响。真实工程另设四组：统一规则和源码基准、加入普通 ADR、加入同等历史信息的 CLI 与 Skill、再加入差异关联和自动化证据。先登记验收条件，隔离会话并盲评，扣除维护成本后再与普通 ADR 对比。尚无真实收益结论。题包与评分规则见源码中的
+          <code>evaluation/README.md</code>。
+        </p>
+      </section>
+      <section id="gate">
+        <div class="number">06 / GO OR STOP</div>
+        <h2>推广需要证据，退出不依赖工具</h2>
+        <ul>
+          <li>
+            <strong>继续试点：</strong
+            >先代码组正确率未下降，逐题没有新增有害建议或漏报；同时排除答案泄漏和评分冲突。小样本通过不代表已证明安全。
+          </li>
+          <li>
+            <strong>有限推广：</strong
+            >在第二个工作区无需改核心代码，真实任务同样通过质量门槛，扣除维护成本后有可重复的净收益，且有明确维护人。
+          </li>
+          <li>
+            <strong>保持可选：</strong
+            >证据不足或收益不稳定时，只保留人工查询和只读看板，不强制写入每个开发任务。
+          </li>
+        </ul>
+        <aside class="stop">
+          <p>
+            <strong>立即暂停：</strong
+            >发现敏感信息外泄、历史覆盖独立判断并造成错误建议、关键缺陷漏报，或无法维护证据。停用评审指引和
+            CI 接入，停止分发快照，保留原始 Markdown，回到常规代码评审，并逐项复核受影响的结论。
+          </p>
+        </aside>
+      </section>
+      <footer>Lorevise · 本文为通用试点方案。步道数据为虚构示例。可在浏览器中离线阅读或打印。</footer>
+    </main>
+  </body>
+</html>

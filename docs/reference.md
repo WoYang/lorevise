@@ -1,0 +1,330 @@
+# Lorevise reference · format 1
+
+[Home](../README.md) · [Architecture](architecture.md) · [Worked example](../examples/trails/decisions/02-sum.md)
+
+## Upgrading from DecisionKit
+
+Install from [source](../README.md) in a fresh environment. Replace `decision-kit` with `lorevise` in scripts and CI. The distribution and Python module are both `lorevise`; no old package or executable is installed. The optional skill is now [lorevise-review](../skills/lorevise-review/SKILL.md).
+
+1. **Inspect before changing anything.** Run `lorevise doctor -c decisionkit.yml` in the existing workspace. Do not run `init`. A single `decisionkit.yml` still works by default. When both filenames exist, use `-c PATH`. Automatic Git review selects the configuration separately in each snapshot.
+2. **Preserve the evidence.** Stop writers and back up the configuration, notes, reports and generated files. Ignore both `.decisionkit/` and `.lorevise/` in Git. With `decisionkit.yml` and an explicit `--revision`, a target can use the old directory only if neither a new capture nor a new result exists for it. A new capture never inherits an old pass. Default writes, including `capture` and `ingest`, use `.lorevise/` only. Finish an in-progress run before switching tools.
+3. **Migrate when ready.** Rename the configuration to `lorevise.yml` without changing its contents. To retain results, copy the corresponding `inputs/` and `evidence/` files together into a fresh `.lorevise/` or rerun the tests. Never merge two runs for the same target. The new configuration does not read `.decisionkit/`. Run `lorevise doctor --revision REV` against the same revision and compare outcomes. Regenerate exports; an old export at an explicit output path still requires `--force`.
+4. **Roll back if needed.** Restore the original files and environment from the same backup. Keep newer proposals separately. Never edit a checksum or refresh a fingerprint to silence drift.
+
+Existing IDs, the format-1 fingerprint tag `decisionkit/1` and the `decisionkit.review-handoff` type (schemas 1 and 2) are protocol identifiers, not executable names. New exports and normalized bundles identify their generator as `lorevise`. A run's `path` names the actual workspace-relative evidence file. The reader checks both generations of bundles against the same checksum, target, revision and input rules.
+
+## Workspace
+
+Paths are relative to the directory containing `lorevise.yml`, **not** the shell's working directory. A single workspace can name several implementations. Choose a common parent directory rather than linking outside it.
+
+```yaml
+version: 1
+name: Walking guide
+sources:
+  - path: decisions
+targets:
+  guide: guide
+  kiosk: kiosk
+```
+
+- `version`, `name` and a nonempty list of `sources` are required. `targets` is an optional mapping of target IDs to directory paths. `.` is allowed as a target root. Targets can share a root.
+- Each source is a directory (`path`) with optional `format: native` or `format: adr` and `namespace` for ADRs. ADR sources can also declare `headings`, `status_aliases` and `metadata`. Choose disjoint directories containing only records. The reader walks `*.md` recursively, ignoring hidden descendants.
+- Use forward slashes. Absolute paths, `..`, `.git`, symlinks in referenced paths and empty segments are not supported. Keep paths case-correct and portable. Do not use linked or untrusted workspaces.
+- IDs and namespaces use 1–96 ASCII characters: an initial letter or digit followed by letters, digits, `.`, `_` or `-`. Decision IDs must be unique ignoring case. References use exact spelling.
+- Config and note files are UTF-8, at most 512 KiB each. YAML is interpreted as scalar text, sequences and mappings. No merge keys, duplicate keys, aliases or constructors. Unknown metadata keys are errors. Quote YAML-sensitive strings.
+
+## Native record
+
+The smallest record has front matter, a title and a decision:
+
+```markdown
+---
+id: WALK-01
+status: proposed
+---
+# Round a route once
+
+## Decision
+Sum whole metres before rounding the displayed total.
+```
+
+Use `---` on its own line. Supported unindented headings are `# Title` and `## Context`, `## Decision`, `## Alternatives`, `## Assumptions`, `## Revisit when`, `## Consequences`. Section names are case insensitive. Use these English headings with prose in any language. This is a deliberately small reader, not a full Markdown renderer. Other second-level sections are not indexed. The original note remains authoritative for its full wording.
+
+| Metadata | Meaning |
+| --- | --- |
+| `id`, `status` | Required stable ID and declared state. |
+| `date` | Optional calendar date `YYYY-MM-DD` for sorting notes, not deployments. |
+| `area`, `owner` | Optional scope (default `General`) and responsible role. |
+| `risk` | `normal` (default), `high` or `critical`. A sorting hint, not a risk calculation. |
+| `tags` | Optional list of unique search terms. |
+| `depends_on`, `supersedes` | Lists of exact decision IDs. Relations may cross source directories. |
+| `reassesses` | One exact decision ID. A request for review, never a replacement or dependency. Requires a 0.7.4+ reader. |
+| `targets` | Optional map keyed by a target ID from the workspace. |
+
+### Status and relationships
+
+`proposed`, `accepted`, `rejected`, `archived` and `superseded` are the allowed states. Preserve old records when the rationale changes. Create a proposal with `supersedes: [OLD-ID]`. Only a successor declared `accepted` or `superseded` retires its predecessor; this keeps older links retired along a replacement chain. The old file is not edited. `show` distinguishes declared and effective status.
+
+The combined dependency/replacement graph must be acyclic. Missing IDs are errors. Multiple successors, a superseded decision with no successor, and a direct dependency on a non-current status deserve review. `impact` follows both types of incoming edges transitively, including proposals and rejected records. It is not a static code dependency analyzer.
+
+A reassessment records a question in `## Decision` and a reason in `## Context`. It starts `proposed`; humans close it as `archived` with the outcome or `rejected` with a reason. It cannot be accepted, reference itself or also declare `supersedes`. The request does not enter the dependency or replacement graph, change effective status, or invalidate evidence. A subsequent replacement is a separate record. Upgrade all readers before opting in; to roll back, keep these new notes outside the older reader's configured source directories.
+
+### Read-only ADR adapter
+
+```yaml
+version: 1
+name: Reading room
+sources:
+  - path: adr
+    format: adr
+    namespace: LIB
+```
+
+An [existing record](../examples/library/adr/001-spelling.md) becomes `LIB-001-spelling` from the namespace (default `ADR`) and full filename stem, not its numeric prefix. The first H1 or filename supplies the title. Without metadata, renaming a file changes its ID. Links and owners are not guessed; expect `no-targets` for accepted ADRs without scope.
+
+#### Check compatibility before initialization
+
+Run `lorevise inspect docs/adr` relative to the current directory. No workspace file is loaded implicitly. `lorevise inspect docs/adr -c lorevise.yml` instead matches exactly one `format: adr` source relative to that configuration. Both read only local data. They do not check implementation files, resolve the full workspace graph, consult Git, execute tests or create an index. Use `check` or `doctor` afterwards.
+
+`--json` returns schema 1, the directory, per-document records and a summary. `recognized_status` counts explicit recognized declarations of **any** state, not just accepted ones. `structured_decisions` counts unique nonempty decision sections. `mapped_sources` counts **documents** declaring source links, not files found. `needs_review` counts records with any issue. Inspection identifies unsupported H2 headings, missing, unrecognized or ambiguous status, missing or repeated decision sections, absent source mappings, invalid or duplicate IDs, and repeated leading numbers (ignoring leading zeros). A repeated prefix does not merge records or invalidate distinct IDs. The catalog rejects duplicate IDs even if only their case differs.
+
+#### Explicit vocabulary and sidecars (requires 0.7.6+)
+
+The [archive configuration](../examples/trails/archive.yml) is independent of the native trail workspace. Run from `examples/trails`:
+
+```sh
+lorevise inspect archive
+lorevise inspect archive -c archive.yml --strict
+lorevise check -c archive.yml --strict
+lorevise review -c archive.yml --paths guide/route.py
+```
+
+```yaml
+version: 1
+name: Trail archive
+sources:
+  - path: archive
+    format: adr
+    namespace: WALK
+    headings: {选择理由: context}
+    status_aliases: {已采纳: accepted}
+    metadata: links
+targets: {guide: guide}
+```
+
+- Use one unindented `Status:` or `状态：` line before the first H2 (either colon is accepted), or one `## Status` / `## 状态` section. Fenced examples are not declarations. Match the entire trimmed value case-insensitively against a canonical state or an explicitly configured alias. Do not infer approval from narrative text, dates, filenames or a passing test. Missing, unknown or multiple declarations stay proposed with diagnostics.
+- H2 names use the same case-insensitive matching. The canonical destinations are `context`, `decision`, `alternatives`, `assumptions`, `revisit when`, `consequences`, `verification` and `status`. Built-in aliases are 背景, 决策, 备选方案 / Considered Options, 前提条件 / 成立前提, 重新准入条件 / 重新评估条件 / 复核条件, 后果, 验证 and 状态 respectively. `verification` is searchable prose, **never a result**. Native headings remain unchanged. Unrecognized H2s are listed by `inspect`, not silently interpreted as decisions. A declared `accepted` record without one unambiguous nonempty decision section is reported as an error and kept out of active constraints (`proposed` for review). Its declaration is preserved by `show`.
+- Aliases apply to the whole source, never by substring or regular expression. Do not redefine built-ins or case variants. Audit all affected notes before adopting an alias. Put unrelated vocabularies in separate source directories.
+- `metadata` names a dedicated workspace-relative directory of `.yml` or `.yaml` files, recursive, excluding hidden descendants. Each [sidecar](../examples/trails/links/distance.yml) requires a unique `id` and a `document` path relative to the workspace root matching exactly one Markdown file in that source. Keep the ID when moving a record; update `document` in the same change. Preserve existing full IDs where possible. Non-ASCII filenames can use explicit ASCII IDs. Duplicate or dangling mappings are input errors.
+- Optional fields: `owner`, `area`, `risk`, `date`, `tags`, `level`, `depends_on`, `targets`, `invariants` and `revisit` (a single line only if the original has no revisit condition). The same level, target and evidence validation applies as for native records. A sidecar cannot supply a title, decision, status or replacement. `related` and `review` match both the document and metadata paths, including the selected Git snapshots. Records expose `metadata_source`; `--include-source` embeds the original Markdown, not the YAML file.
+
+Before upgrading, compare IDs, active records and findings. New built-in headings may expose previously unindexed text. Back up configuration, metadata, related records and evidence as a unit. Older readers reject the new keys; roll back the whole snapshot and recheck the original IDs and reported results. No ADR rewrite is needed.
+
+## Implementation and evidence
+
+Add this structure to a native header. All paths inside a target are relative to its configured root. The example initially omits the fingerprint deliberately. The [evidence decision tree](diagrams/evidence.svg) shows the order of checks and the [worked review](architecture.md) demonstrates how a stale report affects dependent decisions.
+
+```yaml
+targets:
+  guide:
+    state: located
+    sources: [route.py]
+    tests: [test_route.py]
+    evidence:
+      result: passed
+      report: result.txt
+      observed: 2026-12-28
+      environment: CPython 3.12 / example unit tests
+  kiosk:
+    state: planned
+```
+
+`state` is a declaration, not an inference. `unknown` means not established, `planned` means intended, `located` requires at least one source, and `not-applicable` forbids all links. An omitted target appears as unknown in the parity table. Evidence requires a located source, at least one test, a nonempty report file, `observed` date, `environment` and `result` (`passed`, `failed` or `blocked`).
+
+| Verification label | What the tool established |
+| --- | --- |
+| `not-applicable` | Author explicitly excluded the target. |
+| `missing` | A target root, referenced file or nonempty file content is missing. |
+| `unverified` | No tests declared. |
+| `linked` | Test paths exist; no test result was supplied. |
+| `unbound` | A result was declared without a fingerprint. |
+| `stale` | The recorded fingerprint no longer matches the declared inputs. |
+| `reported-passed`, `reported-failed`, `reported-blocked` | Bound inputs match a reported result. The result was not independently checked. |
+
+### Recording a result
+
+1. Use the project's normal test procedure on a trusted revision. Inspect the command, assertions, environment, result and report. Save a sanitized report or a reviewed summary, not a raw log containing personal data.
+2. Add the evidence fields without `fingerprint`. `check` will warn `unbound`.
+3. Run `lorevise fingerprint WALK-01 guide`. After review, put the returned 64 lowercase hex characters into `fingerprint` alongside `result`. The command does not write to the note.
+4. Run `check` again. When an input changes, investigate and repeat the relevant checks. **Never auto-refresh fingerprints just to clear warnings.**
+
+To see a real binding, run `lorevise fingerprint TRAIL-02 guide -c examples/trails/lorevise.yml` at the source root and compare the result with the [note](../examples/trails/decisions/02-sum.md). In a disposable copy, edit the linked source and run `check`: expect `stale`. `show` still exposes the original declaration.
+
+### Case-level evidence (optional)
+
+For a located target with test files, use `cases: ['test::round the total, with halves upwards']` **instead of** manual `evidence`. A test file is a dependency, not a suite verdict. Use a clean, trusted checkout per run. The following commands run from `examples/trails` with a Node runtime whose JUnit reporter emits class `test`:
+
+```sh
+lorevise capture kiosk --revision run-1 --environment Node
+node --test --test-reporter=junit kiosk/route.test.mjs > .lorevise/result.xml
+lorevise ingest kiosk .lorevise/result.xml --format junit --revision run-1
+lorevise show TRAIL-02 --revision run-1
+lorevise review --paths kiosk/route.mjs --revision run-1 --json
+lorevise board --revision run-1 --lang zh-CN --force
+```
+
+`capture` stores the declared input bindings in `.lorevise/inputs/TARGET.json`. `ingest` checks those bindings again and reads a newer, workspace-relative report (UTF-8, up to 8 MiB). It writes only mapped results, report digest, timestamps, revision, environment and bindings to `.lorevise/evidence/TARGET.json`. Both writes refuse existing files without `--force`; replace only for a new authorized run. Do not edit these files, commit them, or refresh them to remove warnings. Sidecar checksums and modification times are not proof of provenance. Archive reports privately if traceability is required. Do not mix parallel runs for the same target. Preserve the test runner's own exit status, including when ingesting failures.
+
+JSON is the default: `{"schema":1,"target":"kiosk","revision":"run-1","cases":[{"id":"test::round the total, with halves upwards","result":"failed"}]}`. JUnit uses exact `classname::name` or `name` without a class. Use standard `testsuite` or `testsuites` with `testcase` children. Errors and failures count as failed. Unsupported states are not passes. Reject duplicate IDs, DTDs and ambiguous inputs. Check the actual IDs emitted by your runner. Selection precedence: failed, blocked, unknown (including absent IDs), skipped, passed. Only a complete set of passing cases yields `reported-passed`.
+
+Pass the same `--revision` on `show`, `review`, `check`, `search`, `board` or `index` to include case results. For Git scopes the caller supplies the tested revision; the CLI compares the selected snapshot's declared input bytes too. A mismatching binding or revision yields `stale`, and missing results are `unknown`. Only declared targets are read. Without the flag these sidecars are **not** read. `check --strict` fails on findings, not on the mere existence of a `linked` file. Prefer `--mode review` for investigating failure and uncertainty. Optional new metadata requires a reader supporting it; existing notes and manual bindings still load without migration.
+
+### Behavioral contracts
+
+Optional native metadata (requires 0.5+):
+
+```yaml
+invariants:
+  - id: missing-vs-empty
+    description: Distinguish an absent route from a measured empty route.
+    tests:
+      guide: ['examples.trails.guide.test_route.RouteTest::test_missing']
+      kiosk: ['test::distinguish missing and empty']
+```
+
+Use unique invariant IDs per decision and nonempty exact case lists on located targets with declared sources and test files. The reader combines these with optional target-level `cases` for capture. Do not bind a manual report to the same target. A change to a rule's description affects all bindings; another target's case list does not. No empty `invariants` field is added to legacy fingerprints.
+
+`show --json` and review rows expose `behaviors[ID]` with description, tests, targets and `different`. Only the cases for that rule count. Missing, stale and mixed outcomes retain their meaning. No result means unknown. Omitted targets are undeclared; explicit exclusions are not applicable. Neither contributes to `different`. Other declared targets without a mapping are `unmapped` and generate `unmapped-behavior` for accepted decisions. Differences are review prompts, never assertions that runtime behavior differs. In the trail fixture, run `python -m pytest examples/trails/guide/test_route.py --junitxml=examples/trails/.lorevise/guide.xml` from the source root between capture and ingest for `guide`. Use the same revision as `kiosk` for a combined report.
+
+## Command line
+
+### Adopt a workspace
+
+Choose **one** initialization template in a trusted directory. Target directories must already exist. Keep `.lorevise/` out of version control.
+
+```sh
+lorevise init sample
+lorevise init --empty --name Routes --target guide=guide --target kiosk=kiosk
+lorevise init --empty --name Library --adr-dir docs/decisions --notes docs/native
+```
+
+The first creates one proposed example with `app=.`. The second configures multiple targets. The third reads existing ADRs in place and puts new proposals in a separate native directory. `--empty` omits the example. `--notes` must be a new directory on initialization; on `new` it selects one existing native source when more than one is configured. ADR-only sources are never written by the CLI.
+
+For `app=.` with real `catalog.py` and `test_catalog.py` files, preview one level rather than recording a decision three times:
+
+```sh
+lorevise new R1 --title Spelling --decision 'Retain display text.' --reason 'Preserve accents.' --preview
+lorevise new Q1 --reassesses D1 --title 'Revisit D1' --reason 'New input format.' --decision 'Recheck loss of accents.' --preview
+lorevise new R4 --supersedes D1 --title 'Keep originals' --reason 'Search loses accents.' --decision 'Store a separate search key.' --preview
+lorevise new R2 --level L2 --title Spelling --decision 'Keep search keys separate.' --owner Catalog --revisit 'Index replacement' --target app --source catalog.py --preview
+lorevise new R3 --level L3 --title Spelling --decision 'Show original spelling after search.' --owner Catalog --revisit 'Index replacement' --target app --source catalog.py --test test_catalog.py --case 'test_catalog::test_display' --behavior display --preview
+```
+
+After review remove `--preview` to write **one new proposed note**, never an approval. IDs must be unique ignoring case. `--risk` defaults to `normal`; `--alternative`, `--reason` and `--revisit` use the same plain-text rules as `draft`. Repeat `--source`, `--test` or `--case` on one target. `--behavior` binds the decision sentence to the provided invariant ID. Describe additional targets manually using the behavior example. Use these optional `level` values:
+
+| Level | Required scope | Boundary |
+| --- | --- | --- |
+| L1 (new default) | Title, ID, decision; no targets or invariants | No obligation to link code. Cannot surface through implementation paths. |
+| L2 | Owner, revisit condition and located source | No test obligation. No result means unverified. |
+| L3 | L2 plus a test file and case mapping, or a manual report in a hand-authored record | A mapping is not a pass. Check with `--revision` after ingest. |
+
+The reader preserves prior diagnostics for unlevelled records (`legacy` in `doctor`). Explicit L1 suppresses `no-targets`; L2 suppresses `no-tests` only. `doctor` reports levels, roots, evidence counts and findings. Missing configuration or malformed input exits 2, errors exit 1, warnings exit 1 only with `--strict`. Generated artifacts are disposable only after archiving required evidence privately. Remove CI and agent hooks to exit; leave Markdown in place. Back up original notes before adding fields unsupported by older readers.
+
+### Optional handoff
+
+`review --agent --json` accepts the same scopes and evidence selector as `review`. The focused `decisionkit.review-handoff` (schema 2) expands only required `constraints` and their `checks`. Inspect `deferred` for all other accepted matches: ID, title, tier, priority, distance, immediate `via` parents and warning codes. These are not cleared checks. The `summary` counts the complete graph. Use `show ID` with the same revision for a workspace note, or repeat the same scope with `--full` for all accepted constraints and checks in the selected snapshot.
+
+**Migration:** consumers expecting the original complete handoff should use `review --agent --full --json` (schema 1, empty `deferred`). Both modes keep history pointers without inactive text, changed and unmapped paths, and checks with target roots, relative test files and exact case IDs. Action labels are suggestions, never commands. The `assessment` fields are deliberately null; the independent reviewer supplies facts, counterexamples, conflicts, gaps and questions. Empty checks are not approval. Keep outputs private.
+
+`lorevise draft D-024 --title "Route display" --decision "Round after summing." --reason "Preserve short sections." --alternative "Per-leg rounding." --revisit "Fractional units become available."` prints proposed Markdown without reading a workspace. Only ID, title and decision are required. Optional `--json` wraps the draft. Use single-line prose, not headings or instructions. Human review is required before saving or accepting anything.
+
+### Change scope
+
+By default, text and agent reviews focus on the following tiers. `distance` is the shortest number of reverse links from a direct path match, computed separately in each snapshot and then minimized. Multiple paths never duplicate a decision. `via` still includes all affected immediate parents, not just the shortest route.
+
+| Tier | First matching condition | Default text |
+| --- | --- | --- |
+| `history` | Not currently accepted, including removed decisions | Pointer, never a check |
+| `required` | Direct match (distance 0), declared high or critical risk, an error or a reported failure at any distance | Full details |
+| `recommended` | Distance 1 or any remaining finding | Title, parents and warning codes |
+| `reference` | More distant accepted match without findings | Count |
+
+`review --full` expands all rows. Regular `review --json` always returns the complete graph with additive `tier` and `distance` fields. Tier controls presentation, not the validity of a decision or its evidence. `impact` and search are unchanged.
+
+`review` compares the current workspace with HEAD including non-ignored untracked files. `--staged` compares the Git index with HEAD, even with unstaged changes. `--base REF` compares the merge base with committed HEAD, not local edits. A shallow checkout must include the base and ancestry. Without a first commit, local and staged files are additions. `--paths PATH ...` inspects planned paths or subtrees on disk without Git. Choose one scope. Operate inside a trusted checkout, with configuration present in the selected snapshot. Use Git only for Git scopes and Git fixture tests.
+
+`review --json` returns schema 1, scope, base and HEAD identifiers where available, change kinds and paths, decision rows, summary, unmapped paths and limitations. Rows include the effective status (`removed` for old-only records), previous status, direct paths and immediate `via` parents along reverse dependency/replacement edges. Both old and new declarations count. A changed configuration selects all notes. Proposals and history are context, not current obligations. No call graph or semantic coverage is inferred. Exit 0 means a report was produced, **not** approval; invalid inputs exit 2. No checkouts, staging or tests are performed.
+
+`lorevise --version` identifies the installed distribution. Except for `init` and workspace-free `draft`, place `-c PATH` (or `--config PATH`) **after** the subcommand. All commands except `init` accept `--json`. The default config is `lorevise.yml` in the current directory, except for `inspect`, which reads configuration only on explicit request. `python -m lorevise` is equivalent.
+
+| Command | Behavior |
+| --- | --- |
+| `init [DIRECTORY]` | Create a configuration and proposed example. Refuse existing configuration or decisions folder. |
+| `inspect DIRECTORY [-c CONFIG] [--strict]` | Read-only ADR preflight. Exit 0 for a report, 1 in strict mode for an empty archive or any issue, 2 for invalid inputs. |
+| `new ID --title TEXT --decision TEXT [--preview]` | Validate a proposed L1, L2 or L3 note in a selected native source. Optional `--reassesses ID` or `--supersedes ID` requires an existing accepted decision (D1 in the examples) and `--reason`. |
+| `draft ID --title TEXT --decision TEXT` | Print a proposal without workspace access. |
+| `doctor [--strict]` | Summarize workspace, evidence coverage and diagnostics. |
+| `review [--staged or --base REF or --paths PATH ...] [--agent] [--full]` | Correlate changes with both snapshots. No Git needed for planned paths. |
+| `capture TARGET --revision REV --environment LABEL` | Write pre-run bindings for mapped cases. |
+| `ingest TARGET REPORT --revision REV [--format junit]` | Import a new test run. JSON by default. |
+| `check [--strict]` | Print findings without running tests. Strict mode also fails on warnings. |
+| `search TEXT [--limit N] [--all or --mode reference/review/history]` | Match every whitespace-separated term as a case-insensitive substring. Prefer exact IDs and titles, areas and tags. Return up to three references by default. |
+| `show ID` | Read one complete indexed record, with its declared paths, evidence and findings. |
+| `related PATH` | Return references mentioning the exact workspace-relative file or a descendant of that directory. Includes history. |
+| `impact ID` | Return all reachable incoming references once, excluding the starting ID. |
+| `fingerprint ID TARGET` | Calculate a proposed digest. Requires a declared report and all inputs. |
+| `index [-o FILE] [--force]` | Write `.lorevise/index.json` beside the config by default. |
+| `board [--lang en\|zh-CN] [--include-source] [-o FILE] [--force]` | Write `.lorevise/board.html` beside the config by default. |
+
+Explicit `-o` paths are relative to the current working directory or absolute. Use a trusted output location. The extension must match the export. `--force` only replaces a file with the expected generator marker; the marker is not proof of origin.
+
+Default search returns accepted **references**, not verdicts. It skips records with errors, stale or unbound evidence, reported failures or blocked results. These exclusions and inactive status propagate to dependents through `depends_on`. Other warnings are counted; inspect them before using a result. `--all` includes history and problematic records. The board deliberately shows all accepted intentions, including ones that need attention.
+
+`--mode review` includes all matching effective accepted intentions, even with findings. Errors and reported failures raise priority to critical; other findings raise normal to high. Declared risk is a floor. Review lists priority first, then relevance and ID, with target details. `--mode history` includes all statuses. Both are unlimited unless `--limit` is set. `--mode reference` is the default. Legacy `--all` keeps its three-item default. Do not combine `--all` with a mode.
+
+The [project architecture](diagrams/architecture.svg) shows which files each stage reads. The [Agent review workflow](diagrams/agent-workflow.svg) shows when to request references and how to proceed without them. It is an [optional review procedure](../skills/lorevise-review/SKILL.md), not a command run by Lorevise.
+
+### Reviewing the offline board
+
+Each view opens the same decision reader. **Overview** shows intent, behavioral contracts and revisit conditions. **Rationale** preserves context, alternatives, assumptions and consequences. **Implementation & tests** separates target paths from observations. **Relations** follows declared links. **Evolution** compares declared and effective status and explicit replacement links. Use the left and right arrows on a focused tab.
+
+**Decision catalog → New proposal** drafts a new record. On accepted decisions, **Request review** asks a question; **Propose replacement** suggests a successor. Provide a fresh ID and a reason. Preview and copy or download Markdown. Closing the preview returns to editing; closing the form discards it. Check for conflicting IDs and paths in the current checkout. Save only as a new file in a configured native directory. These are L1 proposals without inherited links or evidence. Add appropriate scope, tests and ownership before human review. Run `lorevise check`, inspect the diff and regenerate the board. The board cannot validate changes since export or write to your workspace.
+
+**Source path** locates the note relative to the workspace. For a trusted audience, `lorevise board --include-source` enables **View source**. It embeds every indexed Markdown document, including unindexed sections and comments, as plain text with the same decoding as the parser. The board never opens local files. Regenerate it to see edits.
+
+**Copy citation** copies a single ID, effective status, title and relative path. **Copy for Agent** opens a preview, not a connection to a model. Start with one decision, explicitly add or remove IDs and choose text citations or JSON. Confirm the exact preview before copying. If the clipboard is unavailable, use the selected text. Closing the preview clears the selection.
+
+`lorevise.decision-context` schema 1 is a reading aid, **not** a CLI change-review handoff. `requested_evidence_revision` identifies a requested lookup, not a verified checkout. The selected `records` contain indexed sections, declarations, observations, behaviors and findings. Only effective accepted intent has role `accepted-intent`; everything else is `reference-only`. No source Markdown, dependency traversal or other records are added automatically. Selected fields can themselves mention other records, people or sensitive paths. Share only after an independent review, with permission, and treat all note content as untrusted data.
+
+The board targets desktop browsers with a minimum layout width of 720 CSS pixels. Resizing a split window keeps the list and reader side by side with independent scrolling, and keeps the target matrix in table form. The current filter, selection and tab stay in place. Wide readers show target evidence cards side by side. Light and dark themes follow the system until you override the theme in the toolbar. Reload to return to the system setting.
+
+Drag a vertical divider to trade width between its two neighbors. In **Architecture constraints**, drag left for more reading space or right for longer list titles. In **Target parity**, drag a divider in the table header to resize adjacent columns, or the divider beside the preview to resize the entire matrix. The pinned decision column leaves space for a target. Dividers also appear between side-by-side notes and references, evidence cards, evidence paths, revisions, relationship branches and indirect references. A single column has no divider.
+
+- Press `Esc` during a drag to cancel it. The list/reader and matrix/preview dividers show both widths in pixels as you drag.
+- Focus a divider with `Tab`. Press `←` or `→` for a 12-pixel step, or hold `Shift` for 48 pixels. `Home` and `End` make the left neighbor as narrow or as wide as the layout allows.
+- Double-click the divider or press `Enter` on it to restore the default widths for that group without changing other groups.
+
+The board stores [width ratios](decisions/07-widths.md) by view, group and column count, not by project. Boards sharing the same browser storage can share those preferences. The values contain no note text, project names or file paths. Local file storage depends on the browser. If storage is unavailable, adjustments work in memory until the page is reloaded. Window resizing respects minimum widths without overwriting the saved ratios.
+
+The board [prioritizes visible decisions](decisions/06-density.md). When the complete filtered list fits, **Architecture constraints** can show decision excerpts and **Target parity** can show owners, dates and declared paths. These optional lines collapse before they would cause scrolling. Select a cell to inspect full paths. The preview opens to the right at 1120 CSS pixels for up to three targets. Each additional target raises this threshold by 280 pixels. Below the threshold the preview moves under the table. Closing it returns its space to the table.
+
+The floating dock on the left and the project menu open the same seven views. Hover over an icon or focus it to see its name. In the dock, `↑` and `↓` move focus, `Home` and `End` move to the first and last icons, and `Enter` or `Space` opens the focused view. Moving focus alone changes neither the view nor the decision. With reduced motion enabled the active marker moves instantly and icons keep their size.
+
+Select the project name in the toolbar to browse all view names and unfiltered decision counts without hovering. Selecting an area opens **Decision catalog** with that area as the only filter. Selecting it again from that catalog clears the filter. The count beside the page title reflects the current filters.
+
+Use **View in** beside a decision ID to follow that record into another view without resetting filters. Inapplicable views and views that currently filter out that decision are disabled. In **Target parity** the selected cell opens a preview; use **Open decision** for the reader. A target or finding can start a review request with its identifier, not a verdict. Reassessment links appear separately from the impact graph, including after the request is closed.
+
+- **Architecture constraints** offers quick filters for high or critical risk and for findings. Select a target in the overview to inspect its declaration and evidence. **Decision catalog** also lists proposals and historical records.
+- **Target parity** includes history unless filtered by status. Select a cell or use the arrow keys on a focused cell to preview source, test and report paths. Open the decision for the complete evidence. *Different states* compares implementation and verification labels, treating an undeclared target as a separate unknown, not a failure. It does not compare path contents or prove behavioral differences. *No-test alerts* means a `no-tests` finding, not every missing declaration. Quick filters count decisions after search and regular filters.
+- **Decision health** counts affected decisions in the project menu and individual errors and warnings in the filtered list. Select a finding to inspect its reason and a suggested check. The board does not run tests, rebind reports, or assign a health score.
+- **Impact** centers the selected record between its outgoing and incoming references. Solid lines mark dependencies. Dashed lines include both confirmed and proposed replacements; read the edge label and status. Select a neighbor to recenter or expand indirect references. Missing IDs are not navigable. These links come from notes, not an analysis of source code.
+- **Timeline** compares explicitly related versions, not merely adjacent dates. **Alternatives** lets you switch between the original alternatives and decision text when both exist. Reconsideration conditions come only from the note. No counterexample is executed.
+
+Search with `/` inside a view, or press `Ctrl K` / `⌘ K` to jump to a decision in the full catalog. The latter includes proposals, retired records and records with findings, unlike default CLI search. The list keeps its own search, filters and sort order per view until reload. Following a relation does not discard the source selection. Inspect source and test paths relative to each target root. No user notes, navigation history or filters are saved to disk by the board.
+
+### Automation
+
+- Exit `0`: command succeeded, including empty search or non-strict warnings. Exit `1`: `check` found errors or strict-mode warnings. Exit `2`: usage, input or I/O failure. Exporting is not a check gate.
+- `check --json` emits an array of `{severity, code, decision, detail, target}`. Query lists contain `{id, title, status, source, findings}` where `findings` is a count. `show --json` emits one record. `fingerprint --json` emits `{fingerprint}`. For exports, `--json` describes `{output, records}` on stdout, not the file contents. Input errors go to stderr; argument parsing errors use normal CLI help text.
+- `index` produces `{generator, schema, name, targets, records, findings}`. Require `generator: lorevise` and `schema: 1`. Each record holds `decision`, `effective`, `successors`, `observations` and `findings`. Consumers should tolerate new fields and reject unknown schema versions.
+- Empty workspaces, missing targets or tests on accepted records, inactive dependencies, ambiguous replacements, unbound or stale results, reported failures and blocked results are warnings. Missing linked files, unresolved IDs and accepted ADRs without decision text are errors. Invalid input structure, duplicate IDs or cycles prevent loading altogether.

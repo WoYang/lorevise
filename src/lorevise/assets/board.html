@@ -1,0 +1,151 @@
+<!doctype html>
+<html data-generator="lorevise" lang="@@LANG@@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src '@@CSS_HASH@@'; script-src '@@JS_HASH@@'; base-uri 'none'; form-action 'none'">
+  <title>Lorevise</title>
+  <style>@@STYLE@@</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="#302629"/>
+          <path d="M8 8v16h16" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+          <path d="m13 14 4.5 4.5L25 9" stroke="#ffb48d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+        </svg>
+        <span>Lorevise</span>
+      </div>
+      <button id="toggle" type="button" aria-controls="menu" aria-haspopup="dialog" aria-expanded="false">
+        <span id="project"></span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="offline"></div>
+      <button id="jump" type="button"></button>
+      <button id="theme" type="button" class="icon-button"></button>
+      <button id="language" type="button"></button>
+    </header>
+    <nav id="nav"></nav>
+    <main>
+      <div class="workspace">
+        <div class="heading-row">
+          <div class="heading-text">
+            <div class="title-row"><h1 id="heading"></h1><span id="count" aria-live="polite"></span></div>
+            <p id="intro"></p>
+          </div>
+          <div class="actions">
+            <button id="newDecision" class="primary" type="button" aria-haspopup="dialog" hidden></button>
+            <button id="filters" class="control" type="button" aria-haspopup="dialog"></button>
+            <label class="control sort"><span id="sortLabel"></span><select id="sort"></select></label>
+          </div>
+        </div>
+        <div id="applied" hidden></div>
+        <div id="workbench">
+          <div class="list-pane">
+            <div class="list-toolbar">
+              <label class="local-search">
+                <span id="magnifier"></span>
+                <input id="query" type="search" autocomplete="off" spellcheck="false" aria-controls="results">
+                <kbd>/</kbd>
+              </label>
+              <div id="scopes" role="group" hidden></div>
+            </div>
+            <div id="results"></div>
+            <section id="proof" aria-live="polite" hidden></section>
+          </div>
+          <section id="reader" aria-labelledby="detailTitle" hidden>
+            <div class="reader-bar">
+              <button id="back" type="button" class="icon-button" hidden></button>
+              <strong id="detailId"></strong>
+              <button id="copyId" type="button" class="icon-button"></button>
+              <label class="sort lens-picker"><span id="lensLabel"></span><select id="lens"></select></label>
+              <span id="position"></span>
+              <button id="previous" type="button" class="icon-button"></button>
+              <button id="next" type="button" class="icon-button"></button>
+              <button id="expand" type="button" class="icon-button"></button>
+              <button id="close" type="button" class="icon-button"></button>
+            </div>
+            <div id="reading" tabindex="0">
+              <div class="reader-body">
+                <h2 id="detailTitle" aria-live="polite"></h2>
+                <div class="record-tools">
+                  <div id="metadata"></div>
+                  <div id="recordActions" role="group"></div>
+                </div>
+                <div id="tabs" role="tablist"></div>
+                <div id="detail" role="tabpanel" tabindex="0"></div>
+                <footer id="disclaimer"></footer>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="menu" class="modal" aria-labelledby="menuTitle">
+    <div class="modal-head"><h2 id="menuTitle"></h2><button class="icon-button dismiss" type="button"></button></div>
+    <div class="menu-body">
+      <div id="directory"></div>
+      <details id="areas" open>
+        <summary id="areasTitle"></summary>
+        <div id="areaLinks"></div>
+      </details>
+    </div>
+    <button id="shortcuts" class="nav-item" type="button"></button>
+  </dialog>
+  <dialog id="drawer" aria-labelledby="detailTitle"></dialog>
+  <dialog id="draft" class="modal" aria-labelledby="draftHeading">
+    <form id="draftForm" autocomplete="off">
+      <div class="modal-head"><h2 id="draftHeading"></h2><button class="icon-button dismiss" type="button"></button></div>
+      <div id="draftFields" class="fields"></div>
+      <div class="modal-foot">
+        <span id="draftNotice" class="muted"></span>
+        <button id="draftPreview" type="submit" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="preview" class="modal" aria-labelledby="previewTitle">
+    <div class="modal-head"><h2 id="previewTitle"></h2><button class="icon-button dismiss" type="button"></button></div>
+    <div class="preview-body">
+      <p id="previewHint" class="muted"></p>
+      <div id="previewOptions" hidden></div>
+      <textarea id="previewText" readonly spellcheck="false" aria-labelledby="previewTitle"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="downloadDraft" class="control" hidden></button>
+      <button type="button" id="previewCopy" class="primary"></button>
+    </div>
+  </dialog>
+  <dialog id="refine" class="modal" aria-labelledby="filterTitle">
+    <form id="filterForm">
+      <div class="modal-head"><h2 id="filterTitle"></h2><button class="icon-button dismiss" type="button"></button></div>
+      <div class="fields">
+        <label><span id="areaLabel"></span><select id="area"></select></label>
+        <label id="statusField"><span id="statusLabel"></span><select id="status"></select></label>
+        <label><span id="riskLabel"></span><select id="risk"></select></label>
+        <label class="check"><input id="flagged" type="checkbox"><span id="flagLabel"></span></label>
+      </div>
+      <div class="modal-foot"><button id="clear" type="button"></button><button id="apply" type="submit" class="primary"></button></div>
+    </form>
+  </dialog>
+  <dialog id="palette" class="modal" aria-label="Lorevise">
+    <div class="palette-head">
+      <span id="jumpIcon"></span>
+      <input id="lookup" type="text" role="combobox" aria-expanded="true" aria-controls="matches" aria-autocomplete="list" spellcheck="false" autocomplete="off">
+      <button class="icon-button dismiss" type="button"></button>
+    </div>
+    <div id="matches" role="listbox"></div>
+    <div id="jumpHelp"></div>
+  </dialog>
+  <dialog id="help" class="modal" aria-labelledby="helpTitle">
+    <div class="modal-head"><h2 id="helpTitle"></h2><button class="icon-button dismiss" type="button"></button></div>
+    <div id="keys"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <noscript>This offline board requires JavaScript. Use lorevise index for a JSON version.</noscript>
+  <script id="dataset" type="application/json">@@DATA@@</script>
+  <script>@@SCRIPT@@</script>
+</body>
+</html>

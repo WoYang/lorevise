@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="890" viewBox="0 0 1000 890" role="img" aria-labelledby="title description" xml:lang="en">
+  <title id="title">Lorevise architecture · From working tree to review output</title>
+  <desc id="description">Each CLI read parses a workspace, resolves relations and checks referenced files. Input errors stop loading. Records combine the decision, effective status, observations and findings. Search filters those records; exports retain the full catalog.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 9 4.5 0 9Z" fill="#92583c"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #554341 }
+    .heading { font-weight: 660; font-size: 19px; fill: #302329 }
+    .key, .tag { font: 600 15px ui-monospace, monospace; fill: #913913 }
+    .tag { text-anchor: middle }
+    g rect { fill: #fff; stroke: #dfcec5 }
+    .dark rect { fill: #34262b; stroke: #34262b }
+    .dark text { fill: #f8e8df }
+    .dark .heading { fill: #fff; font-size: 21px }
+    .dark .key { fill: #ffbf93 }
+    .peach rect { fill: #ffe8d7; stroke: #efba95 }
+    .rose rect { fill: #ffefee; stroke: #e3aba7 }
+    .rose .key { fill: #992637 }
+    .mint rect { fill: #e2f4ec; stroke: #96cbb9 }
+    .mint .key { fill: #065b48 }
+    .wire, .exception { fill: none; stroke: #92583c; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow) }
+    .exception { stroke-dasharray: 5 4 }
+  </style>
+  <rect x="1" y="1" width="998" height="888" rx="21" fill="#fff8f3" stroke="#ead9cf"/>
+  <g id="entry" class="dark" transform="translate(24 20)">
+    <rect width="952" height="107" rx="14"/>
+    <text class="key" x="19" y="27">01   cli.py · run → Catalog.load</text>
+    <text class="heading" x="19" y="56">Read the working tree, not the last export</text>
+    <text x="19" y="84">The directory containing lorevise.yml is the root. Only init creates a starter workspace.</text>
+  </g>
+  <path class="wire" d="M336 127V159"/>
+  <g id="parse" class="peach" transform="translate(24 162)">
+    <rect width="624" height="132" rx="14"/>
+    <text class="key" x="19" y="27">02   parse.py · parse_note → model.py · Decision</text>
+    <text class="heading" x="19" y="56">Map Markdown notes to a common model</text>
+    <text x="19" y="84">Read note folders from sources and map targets to their roots.</text>
+    <text x="19" y="109">A Decision holds intent, links and any declared evidence.</text>
+  </g>
+  <path class="exception" d="M648 228H677"/>
+  <g id="load-error" class="rose" transform="translate(680 162)">
+    <rect width="296" height="132" rx="14"/>
+    <text class="key" x="19" y="27">STOP   exit 2</text>
+    <text class="heading" x="19" y="56">Invalid input</text>
+    <text x="19" y="84">Bad path, duplicate ID, cycle</text>
+    <text x="19" y="109">or undeclared target.</text>
+  </g>
+  <path class="wire" d="M336 294V307Q336 314 329 314H261Q254 314 254 321V331"/>
+  <path class="wire" d="M336 294V307Q336 314 343 314H739Q746 314 746 321V331"/>
+  <g id="relations" class="plain" transform="translate(24 334)">
+    <rect width="460" height="157" rx="14"/>
+    <text class="key" x="19" y="27">03A  catalog.py · resolve_graph</text>
+    <text class="heading" x="19" y="56">Which decisions are in effect?</text>
+    <text x="19" y="84">Order depends_on and supersedes together.</text>
+    <text x="19" y="109">Only accepted or superseded successors retire</text>
+    <text x="19" y="134">a predecessor. Missing IDs become findings.</text>
+  </g>
+  <g id="targets" class="plain" transform="translate(516 334)">
+    <rect width="460" height="157" rx="14"/>
+    <text class="key" x="19" y="27">03B  catalog.py · observe</text>
+    <text class="heading" x="19" y="56">What does each target actually link?</text>
+    <text x="19" y="84">Check source, test and report paths per target.</text>
+    <text x="19" y="109">Compare the report binding to the listed inputs.</text>
+    <text x="19" y="134">Record an Observation without running tests.</text>
+  </g>
+  <path class="wire" d="M254 491V528"/>
+  <path class="wire" d="M746 491V528"/>
+  <g id="record" class="mint" transform="translate(24 531)">
+    <rect width="952" height="132" rx="14"/>
+    <text class="key" x="19" y="27">04   model.py · Record → Catalog.records</text>
+    <text class="heading" x="19" y="56">Keep the declaration, effective status and findings separate</text>
+    <text x="19" y="84">decision · effective · successors · observations · findings</text>
+    <text x="19" y="109">Record.current filters default search. An accepted decision with stale evidence is still visible on the board.</text>
+  </g>
+  <path class="wire" d="M500 663V675Q500 682 493 682H179Q172 682 172 689V700"/>
+  <path class="wire" d="M500 663V700"/>
+  <path class="wire" d="M500 663V675Q500 682 507 682H821Q828 682 828 689V700"/>
+  <g id="queries" class="plain" transform="translate(24 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05A  Queries</text>
+    <text class="heading" x="19" y="56">Find relevant records</text>
+    <text x="19" y="84">search → current by default</text>
+    <text x="19" y="109">related / show → also history</text>
+    <text x="19" y="134">impact → incoming references</text>
+  </g>
+  <g id="checks" class="plain" transform="translate(352 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05B  Diagnostics</text>
+    <text class="heading" x="19" y="56">Check declared evidence</text>
+    <text x="19" y="84">check → errors fail the check</text>
+    <text x="19" y="109">--strict → warnings also fail</text>
+    <text x="19" y="134">fingerprint → print, not write</text>
+  </g>
+  <g id="export" class="plain" transform="translate(680 703)">
+    <rect width="296" height="157" rx="14"/>
+    <text class="key" x="19" y="27">05C  Catalog.export</text>
+    <text class="heading" x="19" y="56">Export the full catalog</text>
+    <text x="19" y="84">index → index.json</text>
+    <text x="19" y="109">board → HTML with 7 views</text>
+    <text x="19" y="134">Neither reads the other.</text>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+id: WALK-DISTANCE
+document: archive/012-distance.md
+level: L2
+owner: Trail guides
+targets:
+  guide:
+    state: located
+    sources: [route.py]
+    tests: [test_route.py]

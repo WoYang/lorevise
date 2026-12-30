@@ -1,0 +1,72 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m coverage run -m pytest -q
+      - run: python -m coverage report
+      - run: lorevise check -c examples/trails/lorevise.yml
+
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev,browser]"
+      - run: python tools/release.py
+      - run: python -m playwright install --with-deps chromium
+      - name: Capture declared inputs before testing
+        id: capture
+        run: |
+          lorevise capture core --revision "$GITHUB_SHA" --environment "${RUNNER_OS}-python-3.12"
+          lorevise capture release --revision "$GITHUB_SHA" --environment "${RUNNER_OS}-python-3.12"
+          lorevise capture board --revision "$GITHUB_SHA" --environment "${RUNNER_OS}-Chromium"
+      - run: python -m pytest -q --junitxml=.lorevise/core.xml
+      - run: python tools/browser_smoke.py --revision "$GITHUB_SHA"
+        if: always() && steps.capture.outcome == 'success'
+      - name: Correlate named results without overriding test failures
+        if: always() && steps.capture.outcome == 'success'
+        run: |
+          lorevise ingest core .lorevise/core.xml --format junit --revision "$GITHUB_SHA"
+          lorevise ingest release .lorevise/core.xml --format junit --revision "$GITHUB_SHA"
+          lorevise ingest board .lorevise/browser.json --revision "$GITHUB_SHA"
+          lorevise doctor --strict --revision "$GITHUB_SHA"

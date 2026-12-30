@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lorevise"
+version = "0.7.6"
+description = "Review engineering decisions against source and test evidence, offline."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Lorevise contributors" }]
+keywords = ["adr", "architecture", "decisions", "review", "offline"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Documentation",
+]
+dependencies = ["PyYAML>=6.0.2,<7"]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.51,<2"]
+dev = [
+  "build>=1.2,<2", "coverage[toml]>=7.6,<8", "hatchling>=1.27,<2",
+  "mypy>=1.14,<3", "pytest>=8,<10", "ruff>=0.11,<1", "types-PyYAML>=6.0.12,<7",
+]
+
+[project.scripts]
+lorevise = "lorevise.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lorevise"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/lorevise", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-config --strict-markers"
+pythonpath = ["src", "."]
+
+[tool.coverage.run]
+branch = true
+source = ["lorevise"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 85
+exclude_also = ["if __name__ == .__main__.:"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".decisionkit", ".lorevise", "dist"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]

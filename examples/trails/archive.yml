@@ -1,0 +1,11 @@
+version: 1
+name: Trail archive
+sources:
+  - path: archive
+    format: adr
+    namespace: WALK
+    headings: {选择理由: context}
+    status_aliases: {已采纳: accepted}
+    metadata: links
+targets:
+  guide: guide

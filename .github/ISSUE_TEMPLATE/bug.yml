@@ -1,0 +1,24 @@
+name: Bug report
+description: Report incorrect behavior using a minimal synthetic workspace.
+body:
+  - type: markdown
+    attributes:
+      value: For sensitive reports follow SECURITY.md. Do not attach real catalogs, reports, credentials, or local paths.
+  - type: input
+    id: version
+    attributes:
+      label: Lorevise version, Python and OS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction using fictional data
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

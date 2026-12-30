@@ -1,0 +1,7 @@
+version: 1
+name: Northwind Trails
+sources:
+  - path: decisions
+targets:
+  guide: guide
+  kiosk: kiosk
