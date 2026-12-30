@@ -249,11 +249,11 @@ jobs:
         run: |
           import os
 
-          outcome = (os.environ["MACOS"], os.environ["SUITE"])
+          outcome = (os.getenv("MACOS"), os.getenv("SUITE"))
           status = {("success", "success"): "passed", ("failure", "failure"): "failed"}.get(
               outcome, "incomplete"
           )
-          results = {name: os.environ[name] for name in ("TEST", "REVIEW")}
+          results = {name: os.getenv(name) for name in ("TEST", "REVIEW")}
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               print(f"## Release verification · {os.environ['GITHUB_SHA']}", file=summary)
               for name, result in results.items():
