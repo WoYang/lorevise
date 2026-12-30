@@ -2,6 +2,8 @@
 
 [Home](../README.md) · [Architecture](architecture.md) · [Worked example](../examples/trails/decisions/02-sum.md)
 
+The [decision record](decisions/18-positioning.md) is the starting point for team review. Use `show` to trace its rationale and successors, `review` to locate affected records and `check` to flag gaps in the declared evidence. None requires an AI agent or establishes that the implementation is correct.
+
 ## Upgrading from DecisionKit
 
 Install from [source](../README.md) in a fresh environment. Replace `decision-kit` with `lorevise` in scripts and CI. The distribution and Python module are both `lorevise`; no old package or executable is installed. The optional skill is now [lorevise-review](../skills/lorevise-review/SKILL.md).

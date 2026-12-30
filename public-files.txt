@@ -35,6 +35,7 @@ docs/decisions/14-review-scope.md
 docs/decisions/15-compatibility.md
 docs/decisions/16-lifecycle.md
 docs/decisions/17-adr-archives.md
+docs/decisions/18-positioning.md
 docs/diagrams/agent-workflow.svg
 docs/diagrams/agent-workflow.zh-CN.svg
 docs/diagrams/architecture.svg

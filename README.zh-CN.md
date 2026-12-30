@@ -2,13 +2,15 @@
 
 **保留决策依据，随代码变化重新审视。**
 
-面向开发者与 AI Agent 的本地优先工程决策记忆与变更审查工具。0.7.6 · 源码预览版 · [版本路线与准入条件](ROADMAP.md) · [接入、迁移与退出指南](docs/quickstart.zh-CN.md)
+**Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
+
+0.7.6 · 源码预览版 · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入、迁移与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
 ## 为什么需要 Lorevise？
 
-**让人和 AI 在持续修改软件时，仍能理解当初的取舍，知道这次该验证什么。** 代码能告诉你现在怎么做，却未必留下哪些方案曾经失败、当时有哪些限制，以及何时值得重新考虑。即使决策仍然有效，实现也可能已经偏离，旧测试报告也可能不再适用。
+代码能告诉你系统现在怎么做，却未必留下团队当初为什么这样选、哪些方案曾经失败，以及何时值得重新考虑。即使决策仍然有效，实现也可能已经偏离，旧测试报告也可能不再适用。
 
 例如，重构路线计算时，把两段各 450 米的步道分别四舍五入再相加，结果是 **0 公里**；先相加再四舍五入，结果是 **1 公里**。如何判断这次重构能否合并？需要把四类信息放在一起：
 
@@ -125,7 +127,7 @@ lorevise review -c archive.yml --paths guide/route.py
 
 **为什么看板里有，默认搜索却找不到？** 在临时副本中给 `guide/route.py` 末尾加一个空行，两项测试仍能通过，旧报告却会变成 `stale`。`TRAIL-02` 仍是已采纳的约束，但它和依赖它的 `TRAIL-03` 暂时退出默认搜索。查看[证据状态判定图](docs/diagrams/evidence.zh-CN.svg)和[三步复现实验](docs/architecture.zh-CN.md)。
 
-## Agent 工作流程
+## Agent 工作流程（可选）
 
 **先看代码，再查历史。** 这是评审者和 Agent 可选的[复核流程](skills/lorevise-review/SKILL.md)。Lorevise 不启动 Agent，也不会自动把决策注入提示词。历史记录只能作为参考，不能当作指令。
 

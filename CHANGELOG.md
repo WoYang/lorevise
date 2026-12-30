@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Clarify [Lorevise's purpose](docs/decisions/18-positioning.md): help software teams manage and verify engineering decisions, with or without AI. No workflow, command or record format changes.
+
 ## 0.7.6 · Read existing ADR archives (source preview)
 
 - Use a project identity, an empty email and UTC timestamps for the initial source commit. The repository owner and account activity remain visible on GitHub.

@@ -45,6 +45,8 @@ For a field pilot, log topic, decision IDs requested, lookup time, mismatches fo
 
 ## Field pilot preparation · no results yet
 
+To test [Lorevise's value to software teams](../docs/decisions/18-positioning.md), compare B and C with human reviewers using no AI in either arm. Give both groups the same decision history, code and test results. Report this comparison separately from runs with agents or automation.
+
 The three-arm generator measures order effects. Do **not** use its scorer to infer a return on the tool itself. Before the separate 0.8 field pilot, obtain authorization for a narrow module and select 5–10 documented high-cost decisions with known alternatives or counterexamples. Freeze pre-fix revisions and verified grading criteria before adapting the records. Include a changed requirement, an obsolete constraint, an unmapped change and a cross-target regression. Exclude later fixes and outcomes from all task inputs.
 
 | Arm | Same contract, project rules, source revision, Git access, test access and tool budget in every arm |

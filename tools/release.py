@@ -261,7 +261,7 @@ def publish(stage: Path, repository: str, payload: dict[str, bytes]) -> None:
             repository,
             "--public",
             "--description",
-            "Review engineering decisions against source and test evidence, offline.",
+            "Engineering decision management and verification for software teams.",
         ],
         env,
     )

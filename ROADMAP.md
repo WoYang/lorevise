@@ -1,5 +1,7 @@
 # Lorevise · engineering milestones
 
+**[Product direction · LV-04](docs/decisions/18-positioning.md):** Software teams should be able to preserve design intent, trace decision changes and check implementation evidence without an AI model. Evaluate optional agent assistance separately.
+
 This is a sequence of acceptance gates, not a public release history. Check [changes](CHANGELOG.md) and the installed version for available commands. A local build is not a tag, publication or measured field result.
 
 | Version | Deliverable | Gate |
@@ -17,7 +19,7 @@ This is a sequence of acceptance gates, not a public release history. Check [cha
 | 0.7.4 | Proposal drafts | Round-trip new, reassessment and replacement drafts through the parser without changing effective decisions. |
 | 0.7.5 | Decision lifecycle | Follow a record across all seven views; distinguish a review request from an effective replacement and keep adoption manual. |
 | 0.7.6 | Existing ADR archives | Inspect before configuration, match explicit vocabularies and attach stable implementation links without rewriting original decisions or inferring approval. |
-| 0.8 | Field validation | Compare against plain ADRs on authorized, independently graded tasks, including upkeep. Stop for new harmful misses. |
+| 0.8 | Field validation | [Compare Lorevise with plain ADRs](evaluation/README.md) without AI on authorized, independently graded tasks. Include upkeep and stop for new harmful misses. |
 | 0.9 | Release candidate | Test upgrades, backward compatibility, rollback, large inputs, packaging, supported platforms and distribution privacy. |
 | 1.0 | Stable interfaces | Require reproducible net benefit without lower quality in independent workspaces, documented support and migrations, and independent release review. |
 
