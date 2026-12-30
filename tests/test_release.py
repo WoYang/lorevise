@@ -1,11 +1,25 @@
 import re
 import subprocess
+import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from tools import release
+
+
+def test_public_release_notes_match_package_version():
+    files = release.collect(release.ROOT)
+    version = tomllib.loads(files["pyproject.toml"].decode())["project"]["version"]
+    notes = f"docs/releases/v{version}.md"
+    for name in ("README.md", "README.zh-CN.md"):
+        intro = files[name].decode().split("\n## ", 1)[0]
+        assert f"\n{version} · " in intro and f"]({notes})" in intro, name
+    assert files["docs/quickstart.zh-CN.md"].decode().startswith(f"# Lorevise {version} · ")
+    assert files[notes].decode().startswith(f"# Lorevise v{version} · ")
+    releases = re.findall(r"^## (\d+\.\d+\.\d+) · ", files["CHANGELOG.md"].decode(), re.MULTILINE)
+    assert releases[0] == version
 
 
 def test_public_documents_link_within_the_bundle(tmp_path):
