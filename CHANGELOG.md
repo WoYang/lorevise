@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.14 · Continuous decision verification (source preview)
+## 0.7.14 · Continuous decision verification (Alpha)
 
 [Release notes and upgrade guidance · 发布说明与升级指南](docs/releases/v0.7.14.md)
 
