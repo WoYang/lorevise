@@ -30,6 +30,8 @@ Models may help find a record, draft a proposal or suggest a counterexample. The
 
 **Protect the first assessment.** Keep current requirements, mandatory project rules and evidence visible from the start. Do not automatically insert historical conclusions into the task. A reviewer can raise a boundary question before opening an old answer. [Testing when to consult history](decisions/23-review-timing.md) is separate from measuring the value of the tool itself.
 
+**Assist during development, leave commits to developers.** With explicit authorization, an agent may compare planned changes with decisions, maintain links and review the result. When a durable policy changes, ask the responsible person before implementing that part. A policy choice does not approve an ADR. Pre-commit review and strict diagnostics stay manual, including in the [experimental proactive workflow](decisions/28-task-review.md). Report checks that did not run. Teams choose their own CI requirements independently. Removing the workflow must leave the records and core review usable.
+
 ## Five questions for a proposed feature
 
 1. **Decision focus.** Which decision can a reviewer record, trace, check or revisit more effectively?

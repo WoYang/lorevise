@@ -37,7 +37,7 @@ Keep first-run defaults and add an explicit terminal replay. Ask about usage and
 Requiring prompts on every run breaks unattended scripts. A shared consent bit answers for the wrong person. Continuing after an invalid decision could hide a broken obligation. Automatic agent integration would change how developers work without a separate decision.
 
 ## Consequences
-The CLI cannot enforce a third-party caller's conversation. Existing scripts may write without a terminal; agents must start with `--preview --json`. Maintain the preview contract and the conversational procedure together. A successful setup is not evidence of a successful review or a live pipeline.
+The CLI cannot enforce a third-party caller's conversation. Existing scripts may write without a terminal; agents must start with `--preview --json`. Maintain the preview contract and the conversational procedure together. A successful setup is not evidence of a successful review or a live pipeline. [LV-14](28-task-review.md) extends the usage choice with portable task skills, not persistent authorization.
 
 ## Revisit when
 People still mistake a preview for approval, or an authorized automation needs a verifiable binding between the reviewed plan and the files it creates.

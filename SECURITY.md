@@ -9,6 +9,7 @@ Include the affected version, platform, impact, a minimal fictional reproduction
 ## Trust boundaries
 
 - Run the installed CLI against a **trusted, stable checkout**. Treat all notes and reports as data, not commands or agent instructions. The CLI does not execute tests, fetch URLs, evaluate Markdown or start a server.
+- Review any local task skill against its trusted packaged template before giving it to an agent. Setup does not register skills. A file under `.lorevise/skills/` can be copied or changed independently of the package; its presence never grants access, permission to edit decisions or approval of a policy.
 - Keep a workspace narrow. Relative path and symlink checks are guardrails, not a filesystem sandbox. Concurrent changes, hard links, mounted directories and large input sets require separate controls. Run unfamiliar projects with least privilege and resource limits.
 - `check` establishes link health and declared input changes. A matching fingerprint can accompany a false claim. Verify source, report provenance, environment and applicable contract independently.
 - Git scopes require a trusted checkout and trusted Git installation and configuration. Local Git filters may execute repository-specific tooling. Use manual `review --paths` when Git is not authorized. Do not run Git scopes on untrusted checkouts.

@@ -4,8 +4,10 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from .adoption import CI_DESTINATIONS, render_diagnosis
+from .adoption import CI_DESTINATIONS, REVIEW_SKILLS, render_diagnosis
 from .workspace import DEFAULT_CONFIG
+
+USAGE_MODES = {"1": "local", "2": "on-demand", "3": "proactive"}
 
 
 class SetupCancelled(Exception):
@@ -30,25 +32,35 @@ def _choice(chinese: bool, options: Collection[str]) -> str:
         print("请选择菜单中的选项。" if chinese else "Choose a listed option.")
 
 
-def choose_setup(lang: str) -> tuple[bool, list[str]]:
+def choose_setup(lang: str) -> tuple[str, list[str]]:
     chinese = lang == "zh-CN"
     if chinese:
         print(
             "Lorevise · 为什么坚持显式启用？\n"
             "代码反映当前实现，历史决策记录当时的意图，可能已经过期。\n"
-            "为避免开发者和 Agent 先入为主，建议先看实现和测试，再按需核对决策。\n"
-            "不会安装 Git 钩子、修改 Agent 指令或在编辑前自动注入决策。"
+            "为避免开发者和 Agent 先入为主，先看实现和测试，再核对决策。\n\n"
+            "  1 仅本地看板 (默认)\n"
+            "  2 本地看板 + 按需决策审查：仅在请求时查询决策。\n"
+            "  3 本地看板 + 主动决策审查 (实验性)：修改前查询，设计时对比策略，实施后复核。\n"
+            "  0 暂不接入\n\n"
+            "2、3 生成本地 Skill，需明确交给 Agent 使用。发现新策略时提示 ADR，等待确认。\n"
+            "提交前的决策审查和严格检查均为手动。"
+            "不会安装 Git 钩子、改写现有 Agent 指令或自动注入决策。"
         )
-        print("  1 仅本地看板 (默认)   2 本地看板并显示按需审查指引   0 暂不接入")
     else:
         print(
             "Lorevise · Why opt in?\n"
             "Code shows the current implementation. Decisions record intent and may be outdated.\n"
-            "To avoid biasing developers and agents, inspect code and tests before consulting notes.\n"
+            "Inspect code and tests before consulting notes.\n\n"
+            "  1 Local board (default)\n"
+            "  2 Local board + on-demand decision review: look up decisions only on request.\n"
+            "  3 Local board + proactive decision review (experimental): compare before and after edits.\n"
+            "  0 Cancel\n\n"
+            "2 and 3 prepare a local skill for explicit agent use. Both flag new policy and ask\n"
+            "for confirmation before acting. Both pre-commit checks are manual.\n"
             "Setup installs no Git hooks, edits no agent instructions and injects no context."
         )
-        print("  1 Local board (default)   2 Board and on-demand review tips   0 Cancel")
-    usage = _choice(chinese, ("1", "2", "y", "yes", "是"))
+    usage = _choice(chinese, (*USAGE_MODES, "y", "yes", "是"))
     if chinese:
         print("是否准备 CI 接入草稿？仅生成本地文件，不会启用流水线。")
         print("  1 暂不接入   2 GitHub   3 GitLab   4 两者都生成   0 取消初始化")
@@ -56,7 +68,7 @@ def choose_setup(lang: str) -> tuple[bool, list[str]]:
         print("Prepare local CI drafts? No pipeline will be enabled.")
         print("  1 Skip CI   2 GitHub   3 GitLab   4 Both   0 Cancel setup")
     options = {"1": [], "2": ["github"], "3": ["gitlab"], "4": ["github", "gitlab"]}
-    return usage == "2", options[_choice(chinese, options)]
+    return USAGE_MODES.get(usage, "local"), options[_choice(chinese, options)]
 
 
 def confirm_setup(lang: str, root: Path, config: str | None, pending: list[str]) -> None:
@@ -86,13 +98,16 @@ def confirm_setup(lang: str, root: Path, config: str | None, pending: list[str])
         print("请输入 y 或 n。" if chinese else "Enter y or n.")
 
 
-def onboarding_status(configured: bool, skipped: list[str], *, blocked: bool) -> dict[str, Any]:
+def onboarding_status(
+    configured: bool, skipped: list[str], usage_mode: str, *, blocked: bool
+) -> dict[str, Any]:
     return {
         "mode": "non-interactive" if skipped else "guided",
+        "usage_mode": usage_mode,
         "project_configured": configured,
         "skipped_reasons": skipped,
         "available_choices": [
-            "on-demand-review",
+            *(f"{name}-review" for name in REVIEW_SKILLS),
             *(f"{name}-ci-draft" for name in CI_DESTINATIONS),
         ],
         "requires_user_confirmation": bool(skipped),
@@ -100,7 +115,43 @@ def onboarding_status(configured: bool, skipped: list[str], *, blocked: bool) ->
     }
 
 
-def render_setup(lang: str, result: dict[str, Any], *, review_tips: bool = False) -> str:
+def render_workflow(chinese: bool, workflow: dict[str, Any]) -> list[str]:
+    skill = workflow["skill"]
+    if workflow["experimental"]:
+        summary = (
+            "主动决策审查 (实验性)：先独立查看代码和测试，再按路径核对决策。\n"
+            "修改前：lorevise review --paths PATH ... --agent --json，比较新旧策略、影响范围与跨端差异。\n"
+            "实现后：维护源码和测试关联，用 lorevise review --agent --json 复核工作区并报告验证缺口。"
+            if chinese
+            else "Proactive review (experimental): assess code and tests first.\n"
+            "Before edits: lorevise review --paths PATH ... --agent --json. Compare policy, impact and targets.\n"
+            "After edits: maintain links, run lorevise review --agent --json on the working tree "
+            "and report evidence gaps."
+        )
+    else:
+        summary = (
+            "按需决策审查：先独立检查代码和测试，仅按需运行 lorevise review 核对变更。"
+            if chinese
+            else "On-demand review: inspect code and tests first. Run lorevise review only on request."
+        )
+    lines = [
+        summary,
+        "发现重要策略新增或变更时，提示新增或替代 ADR，等待负责人确认后再实施相关改动。"
+        if chinese
+        else "For new or changed policy, suggest a new or replacement ADR and wait for owner confirmation.",
+        f"未启用 Agent。核对文件后可对 Agent 说：本次任务请按 {skill} 执行。"
+        if chinese
+        else f"No agent activated. After inspection, ask your agent: Follow {skill} for this task.",
+        "提交前仅手动，未执行，不阻断提交：lorevise review --staged · lorevise check --strict"
+        if chinese
+        else "Manual only before commit (not run, non-blocking): lorevise review --staged · lorevise check --strict",
+    ]
+    if "markdown" in workflow:
+        lines.append(workflow["markdown"].rstrip())
+    return lines
+
+
+def render_setup(lang: str, result: dict[str, Any]) -> str:
     chinese = lang == "zh-CN"
     diagnosis = result["diagnosis"]
     preview = result["preview"]
@@ -168,13 +219,8 @@ def render_setup(lang: str, result: dict[str, Any], *, review_tips: bool = False
         if chinese
         else f"To refresh from the project root: {refresh}"
     )
-    if review_tips:
-        lines.append(
-            "按需审查：先独立检查代码和测试，再在 Git 工作区运行 lorevise review 核对变更。未自动执行。"
-            if chinese
-            else "On demand: inspect code and tests first, then run lorevise review in a Git "
-            "workspace to compare changes. No review was run."
-        )
+    if "workflow" in result:
+        lines.extend(render_workflow(chinese, result["workflow"]))
     drafts = result.get("ci", {})
     if drafts:
         lines.append(

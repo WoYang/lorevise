@@ -46,6 +46,7 @@ docs/decisions/24-project-setup.md
 docs/decisions/25-ci-templates.md
 docs/decisions/26-guided-setup.md
 docs/decisions/27-replayable-setup.md
+docs/decisions/28-task-review.md
 docs/diagrams/agent-workflow.svg
 docs/diagrams/agent-workflow.zh-CN.svg
 docs/diagrams/architecture.svg
@@ -60,6 +61,7 @@ docs/releases/v0.7.14.md
 docs/releases/v0.7.15.md
 docs/releases/v0.7.16.md
 docs/releases/v0.7.17.md
+docs/releases/v0.7.18.md
 docs/releasing.md
 docs/verification.md
 evaluation/README.md
@@ -119,6 +121,8 @@ src/lorevise/review.py
 src/lorevise/rules.py
 src/lorevise/templates/github.yml.in
 src/lorevise/templates/gitlab.yml.in
+src/lorevise/templates/lorevise-on-demand/SKILL.md
+src/lorevise/templates/lorevise-proactive/SKILL.md
 src/lorevise/templates/review.sh
 src/lorevise/verification.py
 src/lorevise/workspace.py

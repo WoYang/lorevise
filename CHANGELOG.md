@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.18 · Optional task review (Alpha)
+
+[Release notes and installation · 发布说明与安装](docs/releases/v0.7.18.md)
+
+- Keep the board as the default. Choice 2 now prepares an on-demand decision review skill instead of only printing tips. Choice 3 prepares an experimental proactive skill for planned paths, policy and target comparisons, link maintenance and working-tree review. Both ask for human confirmation of material policy changes.
+- Preview skills with `setup --mode on-demand --preview` or `setup --mode proactive --preview`. The JSON handoff adds `onboarding.usage_mode` and optional `workflow` metadata. No project configuration migration, agent registration or inherited permission.
+- Leave `review --staged` and `check --strict` manual in all modes. No hooks, commit gate or change to the independent CI draft choice. See [LV-14](docs/decisions/28-task-review.md).
+
 ## 0.7.17 · Replayable setup and agent handoff (Alpha)
 
 [Release notes and installation · 发布说明与安装](docs/releases/v0.7.17.md)

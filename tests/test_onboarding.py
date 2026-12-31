@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 
 import pytest
@@ -32,9 +33,11 @@ def test_first_setup_explains_opt_in_and_defaults_to_local(tmp_path, capsys, ter
     output = capsys.readouterr().out
     assert output.index("Code") < output.index("1 Local board") < output.index("GitHub")
     assert "outdated" in output and "agent" in output and "hooks" in output
+    assert "3 Local board + proactive decision review (experimental)" in output
     plan = output.split("[y/N]")[0]
     assert "app: ." in plan
     assert not (tmp_path / ".lorevise/ci").exists()
+    assert not (tmp_path / ".lorevise/skills").exists()
     for path in tmp_path.rglob("*"):
         if path.is_file():
             assert path.relative_to(tmp_path).as_posix() in plan
@@ -128,13 +131,16 @@ def test_guided_reopens_existing_config_without_rewriting(config, terminal, caps
     assert "gitlab.yml" in text and "确认写入" in text and not (root / ".lorevise").exists()
     terminal("2", "3", "是")
     assert main(args) == 0
-    assert "lorevise review" in capsys.readouterr().out
+    result = capsys.readouterr().out
+    assert "lorevise review" in result and "等待" in result and "ADR" in result
     local = root / ".lorevise"
     assert {path.relative_to(local).as_posix() for path in local.rglob("*") if path.is_file()} == {
         ".gitignore",
         "board.html",
         "ci/.gitignore",
         "ci/gitlab.yml",
+        "skills/.gitignore",
+        "skills/lorevise-on-demand/SKILL.md",
     }
     assert config.read_bytes() == original
     assert not (root / ".gitlab-ci.yml").exists() and not (root / "AGENTS.md").exists()
@@ -172,9 +178,15 @@ def test_preview_explains_skipped_guide_without_inferring_consent(config, capsys
     result = json.loads(capsys.readouterr().out)
     assert result["onboarding"] == {
         "mode": "non-interactive",
+        "usage_mode": "local",
         "project_configured": True,
         "skipped_reasons": ["existing-config", "preview"],
-        "available_choices": ["on-demand-review", "github-ci-draft", "gitlab-ci-draft"],
+        "available_choices": [
+            "on-demand-review",
+            "proactive-review",
+            "github-ci-draft",
+            "gitlab-ci-draft",
+        ],
         "requires_user_confirmation": True,
         "blocked": False,
     }
@@ -202,7 +214,13 @@ def test_guided_broken_config_and_error_preview(config, capsys, terminal):
 def test_guided_never_falls_back_to_unattended_writes(tmp_path, capsys, terminal, monkeypatch):
     terminal()
     args = ["setup", str(tmp_path), "--guided"]
-    for flags in (["--json"], ["--preview"], ["--non-interactive"], ["--ci", "gitlab"]):
+    for flags in (
+        ["--json"],
+        ["--preview"],
+        ["--non-interactive"],
+        ["--ci", "gitlab"],
+        ["--mode", "proactive"],
+    ):
         assert main([*args, *flags]) == 2
         error = capsys.readouterr().err
         assert "--guided" in error and flags[0] in error
@@ -225,3 +243,116 @@ def test_agent_preview_is_not_an_apply(tmp_path, capsys):
     assert not applied["onboarding"]["project_configured"]
     assert "non-interactive" in applied["onboarding"]["skipped_reasons"]
     assert applied["written"] == preview["create"]
+
+
+def test_proactive_guide_separates_agent_work_from_manual_commit_checks(
+    tmp_path, terminal, capsys, monkeypatch
+):
+    def unexpected(*args, **kwargs):
+        pytest.fail("setup must not run reviews, Git or external checks")
+
+    monkeypatch.setattr("lorevise.cli.analyze", unexpected)
+    monkeypatch.setattr(subprocess, "run", unexpected)
+    monkeypatch.setattr(subprocess, "Popen", unexpected)
+    terminal("3", "", "是")
+    assert main(["setup", str(tmp_path), "--lang", "zh-CN"]) == 0
+    plan, result = capsys.readouterr().out.split("[y/N]")
+    skill = ".lorevise/skills/lorevise-proactive/SKILL.md"
+    assert plan.index("主动决策审查 (实验性)") < plan.index("GitHub") < plan.index(skill)
+    assert "手动" in plan and "手动" in result and "未执行" in result
+    assert "lorevise review --staged" in result and "lorevise check --strict" in result
+    assert "跨端" in result and "ADR" in result and skill in result
+    assert (tmp_path / skill).is_file()
+    assert not (tmp_path / ".lorevise/ci").exists()
+    assert {path.name for path in tmp_path.iterdir()} == {"docs", ".lorevise", "lorevise.yml"}
+
+
+@pytest.mark.parametrize("mode", ["on-demand", "proactive"])
+def test_review_skills_preview_and_apply_without_activation(tmp_path, mode, terminal, capsys):
+    terminal()
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    for name in ("AGENTS.md", ".git/hooks/pre-commit", ".gitlab-ci.yml"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(b"project owned\n")
+    args = ["setup", str(tmp_path), "--json", "--mode", mode, "--ci", "github"]
+    assert main([*args, "--preview"]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["onboarding"]["usage_mode"] == mode
+    assert preview["onboarding"]["skipped_reasons"] == ["preview", "mode", "ci"]
+    assert preview["onboarding"]["requires_user_confirmation"]
+    assert not preview["written"] and not (tmp_path / ".lorevise").exists()
+    workflow = preview["workflow"]
+    assert workflow["activation"] == "explicit" and workflow["pre_commit"] == "manual"
+    assert workflow["experimental"] == (mode == "proactive")
+    assert workflow["skill"] == f".lorevise/skills/lorevise-{mode}/SKILL.md"
+    assert workflow["skill"] in preview["create"] and "github" in preview["ci"]
+    assert main(args) == 0
+    applied = json.loads(capsys.readouterr().out)
+    assert applied["written"] == preview["create"] and "markdown" not in applied["workflow"]
+    skill = (tmp_path / workflow["skill"]).read_text(encoding="utf-8")
+    assert skill == workflow["markdown"] and f"name: lorevise-{mode}" in skill
+    assert "ADR" in skill and "confirmation" in skill and "proposed" in skill
+    assert ("review --paths" in skill) == (mode == "proactive")
+    steps, manual = skill.split("## Manual checks only")
+    for check in ("lorevise review --staged", "lorevise check --strict"):
+        assert check not in steps and check in manual
+    assert main(args) == 0
+    assert not json.loads(capsys.readouterr().out)["written"]
+    assert main(["setup", str(tmp_path), "--json"]) == 0
+    repeat = json.loads(capsys.readouterr().out)
+    assert repeat["onboarding"]["usage_mode"] == "local" and "workflow" not in repeat
+    assert not repeat["written"] and "ci" not in repeat
+    for name in ("AGENTS.md", ".git/hooks/pre-commit", ".gitlab-ci.yml"):
+        assert (tmp_path / name).read_bytes() == b"project owned\n"
+    assert not (tmp_path / ".agents").exists() and not (tmp_path / ".github").exists()
+    visible = subprocess.check_output(
+        ["git", "ls-files", "--others", "--exclude-standard"], cwd=tmp_path, text=True
+    )
+    assert ".lorevise/" not in visible and "lorevise.yml" in visible
+
+
+def test_switch_modes_does_not_inherit_or_replace_a_skill(tmp_path, terminal, capsys):
+    args = ["setup", str(tmp_path), "--guided"]
+    terminal("2", "1", "yes")
+    assert main(args) == 0
+    before = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+    capsys.readouterr()
+    terminal("3", "1", "yes")
+    assert main(args) == 0
+    output = capsys.readouterr().out
+    assert "lorevise-proactive/SKILL.md" in output and "lorevise-on-demand" not in output
+    assert (tmp_path / ".lorevise/skills/lorevise-proactive/SKILL.md").is_file()
+    assert all(path.read_bytes() == content for path, content in before.items())
+    terminal("1", "1")
+    assert main(args) == 0
+    result = capsys.readouterr().out
+    assert "No changes" in result and "SKILL.md" not in result
+
+
+def test_proactive_cancel_blocker_and_custom_skill_never_write(tmp_path, terminal, capsys):
+    args = ["setup", str(tmp_path)]
+    terminal("3", "4", "")
+    assert main(args) == 1
+    assert not list(tmp_path.iterdir())
+    capsys.readouterr()
+    terminal()
+    args.extend(["--mode", "proactive", "--json", "--ci", "gitlab"])
+    skill = tmp_path / ".lorevise/skills/lorevise-proactive/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_bytes(b"user content")
+    assert main([*args, "--preview"]) == 2
+    error = json.loads(capsys.readouterr().err)
+    assert error["onboarding"]["usage_mode"] == "proactive" and error["onboarding"]["blocked"]
+    assert "user content" not in str(error)
+    assert main(args) == 2
+    assert skill.read_bytes() == b"user content"
+    assert [path for path in tmp_path.rglob("*") if path.is_file()] == [skill]
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    (archive / "01.md").write_text("# Incomplete\nStatus: accepted\n")
+    assert main([*args, "--adr-dir", "archive"]) == 1
+    blocked = json.loads(capsys.readouterr().out)
+    assert blocked["onboarding"]["blocked"] and "workflow" not in blocked
+    assert not blocked["written"] and not blocked["create"]
+    assert not (tmp_path / "lorevise.yml").exists()

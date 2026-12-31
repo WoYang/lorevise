@@ -19,6 +19,26 @@ from .proposal import draft
 from .workspace import DEFAULT_CONFIG, Workspace
 
 CI_DESTINATIONS = {"github": ".github/workflows/lorevise.yml", "gitlab": "ci/lorevise.yml"}
+REVIEW_SKILLS = {"on-demand": "lorevise-on-demand", "proactive": "lorevise-proactive"}
+
+
+def plan_review_skill(mode: str, planned: dict[str, str], *, preview: bool) -> dict[str, Any]:
+    """Stage a portable task procedure, not a project instruction or an activation flag."""
+    name = REVIEW_SKILLS[mode]
+    skill = f".lorevise/skills/{name}/SKILL.md"
+    template = files("lorevise").joinpath("templates", name, "SKILL.md")
+    text = template.read_text(encoding="utf-8")
+    planned[".lorevise/skills/.gitignore"] = "/.gitignore\n" + "".join(
+        f"/{folder}/SKILL.md\n" for folder in REVIEW_SKILLS.values()
+    )
+    planned[skill] = text
+    return {
+        "skill": skill,
+        "experimental": mode == "proactive",
+        "activation": "explicit",
+        "pre_commit": "manual",
+        **({"markdown": text} if preview else {}),
+    }
 
 
 def ci_templates(providers: list[str]) -> dict[str, str]:

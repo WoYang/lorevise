@@ -29,7 +29,7 @@ flowchart LR
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | [CLI](../src/lorevise/cli.py) | `run` dispatches commands. `init` creates a starter workspace. `write_artifact` writes snapshots. | Agents, hosted services or automatic updates |
-| [Setup](../src/lorevise/adoption.py) and [terminal guide](../src/lorevise/onboarding.py) | Ask on first use or explicit replay, diagnose, then confirm a preflighted list. Expose skipped choices to [external callers](../skills/lorevise-setup/SKILL.md). | Persistent consent, automatic review or enabling CI |
+| [Setup](../src/lorevise/adoption.py) and [terminal guide](../src/lorevise/onboarding.py) | Ask on first use or replay. Diagnose and preflight the board, optional [task skill](decisions/28-task-review.md) and independent CI drafts together. Explain skipped choices to [callers](../skills/lorevise-setup/SKILL.md). | Persistent consent, agent registration, hooks, running a review or enabling CI |
 | [Parser](../src/lorevise/parse.py) and [ADR adapter](../src/lorevise/adr.py) | Split Markdown, match explicit vocabulary and combine one ADR with optional metadata. Share level and link validation with native records. | Code interpretation, inferred approval, dependencies or execution |
 | [Catalog](../src/lorevise/catalog.py) | `resolve_graph` orders references; `observe` inspects each target. `Catalog.load` assembles the records. | Persistence or repository-specific policy |
 | [Model](../src/lorevise/model.py) | `Record` separates intent, effective status, successors, observations and findings. `current` filters search. | File I/O, rendering or correctness scores |
@@ -119,7 +119,9 @@ This example assumes both suites have just passed on an unchanged copy. For a re
 - **Gap:** No bound kiosk report. Example unit tests do not cover real devices.
 - **Next check:** If traceable cross-target results are required, have the owner review the environment, assertions and sanitized report before binding it.
 
-If history changed your conclusion, identify the new evidence that overturned it. A defect against the current contract needs normal code review. A changed requirement may warrant a new proposal with `supersedes`. The agent does not automatically approve, edit or publish decisions.
+If history changed your conclusion, identify the new evidence that overturned it. A defect against the current contract needs normal code review. A changed requirement may warrant a new proposal with `supersedes`. Never automatically approve or publish decisions.
+
+The [task skills](reference.md) change the timing, not the authority, of a review. Mode 2 looks up history on request. Mode 3 calls `review --paths` only after an independent assessment, then `review` on the working tree after the change. An authorized agent can update proposal links; it must pause affected work on a policy change until the owner decides. Both pre-commit checks are manual. Without an agent the same queries, records and test reports remain available.
 
 ## Freshness and trust
 

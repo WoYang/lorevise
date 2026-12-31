@@ -4,7 +4,7 @@
 
 **Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
 
-0.7.17 · Alpha · [发布说明与安装](docs/releases/v0.7.17.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
+0.7.18 · Alpha · [发布说明与安装](docs/releases/v0.7.18.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -112,17 +112,26 @@ lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD --
 
 ## 接入新项目或已有项目
 
-**真实项目。** [安装 Lorevise 0.7.17](docs/releases/v0.7.17.md) 后，在终端进入可信项目根目录，运行：
+**真实项目。** [安装 Lorevise 0.7.18](docs/releases/v0.7.18.md) 后，在终端进入可信项目根目录，运行：
 
 ```sh
 lorevise setup --guided --lang zh-CN
 ```
 
-**已有 `lorevise.yml` 也能重新选择。** 代码反映当前实现，历史决策可能过期。选择仅本地看板、看板加按需审查指引或取消，再独立选择是否准备 CI 草稿（默认不生成）。诊断错误会阻止写入。最后核对新增文件，直接回车即取消。不会重写配置、保存个人授权、自动审查、安装钩子或修改 Agent 指令。
+**已有 `lorevise.yml` 也能重新选择。** 先选使用模式，再独立选择是否准备 CI 草稿（默认不生成）。诊断错误会阻止写入。最后核对新增文件，直接回车即取消。不会重写配置。
+
+| 第一轮选择 | 授权任务中的行为 |
+| --- | --- |
+| 1 · 仅本地看板（默认） | 不介入研发，仍可手动使用全部 CLI。 |
+| 2 · [按需决策审查](src/lorevise/templates/lorevise-on-demand/SKILL.md) | 仅按需查询决策。即使没有主动查询，发现新策略也要提示。 |
+| 3 · [主动决策审查](src/lorevise/templates/lorevise-proactive/SKILL.md)（实验性） | 先独立看代码，再在修改前查决策，对比新旧策略、影响范围和跨端差异。实现后维护已授权的关联，复核工作区。 |
+| 0 · 取消 | 不写入文件。 |
+
+模式 2、3 **只生成本地 Skill，不自动注册**。核对内容后可对 Agent 说：“本次任务请按 `.lorevise/skills/lorevise-proactive/SKILL.md` 执行。”两种模式发现重要策略变化时都会提示 ADR，等负责人确认后再实施相关改动。确认方案不等于批准 ADR。**提交前的 `lorevise review --staged` 和 `lorevise check --strict` 都是手动操作**，不安装钩子、不阻断提交。
 
 **委托 Agent 接入？** 请先让它运行 `lorevise setup --lang zh-CN --preview --json`，按 [Agent 接入规范](skills/lorevise-setup/SKILL.md) 读取 `onboarding`，在对话里询问用途和 CI 选择，确认具体文件清单后再写入。跳过向导不代表你已同意。CLI 无法强制外部 Agent 提问。
 
-**脚本调用时去掉 `--guided`。** 普通 `setup` 只在首次交互式接入时自动询问。`--non-interactive`、`--json`、`--ci`、输入或输出重定向、已有配置都跳过询问，仅 `--preview` 保证只读。已有 ADR 时，先检查再用 `--adr-dir docs/adr` 选择目录。团队共享配置和记录，不共享本地看板。详见[接入与退出](docs/quickstart.zh-CN.md)。
+**脚本调用时去掉 `--guided`。** 普通 `setup` 只在首次交互式接入时自动询问。`--non-interactive`、`--json`、`--mode`、`--ci`、输入或输出重定向、已有配置都跳过询问，仅 `--preview` 保证只读。用 `lorevise setup --lang zh-CN --mode proactive --preview` 查看完整 Skill。已有 ADR 时，先检查再用 `--adr-dir docs/adr` 选择目录。团队共享配置和记录，不共享 `.lorevise/`。详见[接入与退出](docs/quickstart.zh-CN.md)。
 
 **可选 CI。** 在向导中选择，或将 `--guided` 替换为 `--ci github` 或 `--ci gitlab`。配合 `--preview` 可看完整 YAML；去掉预览后，草稿保存在 `.lorevise/ci/`，不写入正式流水线。[人工评审启用](docs/quickstart.zh-CN.md)后，同仓 PR/MR 会检查决策链接与变更范围，默认不阻断合并，不运行项目测试、不上传决策记录。需要测试证据时另看 [JUnit 进阶示例](examples/github-actions/ci.yml)。
 

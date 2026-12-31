@@ -19,6 +19,7 @@ from .adoption import (
     create_setup_files,
     diagnose,
     initialize,
+    plan_review_skill,
     plan_setup,
     render_diagnosis,
     setup_workspace,
@@ -32,7 +33,14 @@ from .changes import analyze, render_changes
 from .evidence import GENERATOR, prepare_bundle
 from .lifecycle import ACTIONS, transition
 from .model import InputError, Record
-from .onboarding import SetupCancelled, choose_setup, confirm_setup, onboarding_status, render_setup
+from .onboarding import (
+    USAGE_MODES,
+    SetupCancelled,
+    choose_setup,
+    confirm_setup,
+    onboarding_status,
+    render_setup,
+)
 from .parse import under
 from .proposal import draft
 from .review import behavior_lines, render_row, review_row
@@ -182,6 +190,11 @@ def parser() -> argparse.ArgumentParser:
         "--non-interactive",
         action="store_true",
         help="skip first-run prompts; write the requested files unless --preview is set",
+    )
+    setup.add_argument(
+        "--mode",
+        choices=tuple(USAGE_MODES.values()),
+        help="skip prompts and prepare a local board with an optional task skill; never activate it",
     )
     setup.add_argument(
         "--ci",
@@ -406,6 +419,8 @@ def skipped_prompts(args: argparse.Namespace, configured: bool) -> list[str]:
         flags.append("preview")
     elif args.json:
         flags.append("json")
+    if args.mode:
+        flags.append("mode")
     if args.ci:
         flags.append("ci")
     if args.guided:
@@ -430,7 +445,7 @@ def setup_project(
 ) -> int:
     root = workspace.root
     targets = target_roots(root, args.target)
-    review_tips, providers = (False, args.ci) if skipped else choose_setup(args.lang)
+    usage, providers = (args.mode or "local", args.ci) if skipped else choose_setup(args.lang)
     filename, catalog, planned = plan_setup(workspace, args.name, args.notes, targets, args.adr_dir)
     if configured != (filename not in planned):
         raise InputError("configuration changed during setup; review it and retry")
@@ -439,12 +454,15 @@ def setup_project(
     output = ".lorevise/board.html"
     pending = []
     drafts = {}
+    workflow = None
     if not blocked:
         confirm = None
         if not skipped:
             confirm = partial(confirm_setup, args.lang, root, planned.get(filename))
         planned[".lorevise/.gitignore"] = "/board.html\n/.gitignore\n"
         planned[output] = board(catalog, args.lang, root=root, filename=filename)
+        if usage != "local":
+            workflow = plan_review_skill(usage, planned, preview=args.preview)
         if providers:
             planned[".lorevise/ci/.gitignore"] = "/.gitignore\n/github.yml\n/gitlab.yml\n"
             for provider, text in ci_templates(providers).items():
@@ -462,10 +480,11 @@ def setup_project(
         "create": pending,
         "written": [] if args.preview else pending,
         "diagnosis": diagnosis,
-        "onboarding": onboarding_status(configured, skipped, blocked=blocked),
+        "onboarding": onboarding_status(configured, skipped, usage, blocked=blocked),
+        **({"workflow": workflow} if workflow else {}),
         **({"ci": drafts} if providers else {}),
     }
-    emit(args, result, render_setup(args.lang, result, review_tips=review_tips))
+    emit(args, result, render_setup(args.lang, result))
     return int(blocked)
 
 
@@ -479,7 +498,7 @@ def run(args: argparse.Namespace) -> int:
         except (OSError, InputError, UnicodeError) as exc:
             if not (args.json and args.preview):
                 raise
-            onboarding = onboarding_status(configured, skipped, blocked=True)
+            onboarding = onboarding_status(configured, skipped, args.mode or "local", blocked=True)
             print(json.dumps({"error": str(exc), "onboarding": onboarding}), file=sys.stderr)
             return 2
         except SetupCancelled as exc:

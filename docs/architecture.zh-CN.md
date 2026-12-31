@@ -27,7 +27,7 @@ flowchart LR
 | 入口与源码 | 输入 → 输出 | 关键边界 |
 | --- | --- | --- |
 | [cli.py](../src/lorevise/cli.py) · `run` | 参数和 `-c` → `Catalog.load` | `init` 单独创建配置与提案。查询不读取上次生成的索引。 |
-| [接入计划](../src/lorevise/adoption.py) 与[终端向导](../src/lorevise/onboarding.py) | 首次交互或显式重开时先询问，再诊断、预检和确认文件清单。向[外部调用方](../skills/lorevise-setup/SKILL.md)说明为何跳过。 | 不保存授权状态，不自动触发评审或启用 CI。 |
+| [接入计划](../src/lorevise/adoption.py) 与[终端向导](../src/lorevise/onboarding.py) | 首次交互或显式重开时先询问，再统一诊断、预检和确认看板、可选[任务 Skill](decisions/28-task-review.md) 及独立的 CI 草稿。向[外部调用方](../skills/lorevise-setup/SKILL.md)说明为何跳过。 | 不保存授权、不注册 Agent、不安装钩子，不在接入时触发评审或启用 CI。 |
 | [parse.py](../src/lorevise/parse.py) 与 [adr.py](../src/lorevise/adr.py) | 原生 Markdown 或原始 ADR 与可选元数据 → `Decision` | 共用分级和链接校验。仅原文提供状态与决策正文，不从文字说明猜测批准、路径或测试结果。 |
 | [catalog.py](../src/lorevise/catalog.py) · `resolve_graph` | `depends_on`、`supersedes` → 处理顺序和后继 | 关系成环会阻止加载；引用了不存在的编号则保留记录并报告错误。 |
 | [catalog.py](../src/lorevise/catalog.py) · `observe` | 每个目标引用的源码、测试和报告 → `Observation` | 只核查声明的文件，不分析函数语义、不执行测试。 |
@@ -126,7 +126,9 @@ node --test kiosk/route.test.mjs
 - **缺口：** `kiosk` 未绑定报告；样例单元测试不覆盖真实设备。
 - **下一步：** 若要求可追溯的跨端结果，由负责人核查测试环境、断言与脱敏报告，再决定是否绑定。
 
-如果查阅历史后改变初判，指出是哪条新证据推翻了原判断。实现违反现行契约时按项目流程修复；若需求改变，可提交带 `supersedes` 的新提案。Agent 不自动修改、批准或发布决策。
+如果查阅历史后改变初判，指出是哪条新证据推翻了原判断。实现违反现行契约时按项目流程修复；若需求改变，可提交带 `supersedes` 的新提案。Agent 不自动批准或发布决策。
+
+[任务 Skill](quickstart.zh-CN.md) 改变的是审查时机，不是决策权。模式 2 按需查阅，模式 3 在独立初判后执行 `review --paths`，实现后执行工作区 `review`。经授权可维护提案和关联，策略变化先等负责人确认。两项提交前检查都保留手动操作。不使用 Agent 也能核对同一批记录、变更和测试报告。
 
 ## 5. 复现实验：测试通过，为什么报告却过期？
 

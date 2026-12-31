@@ -185,24 +185,13 @@ def verify(stage: Path, out: Path) -> None:
     version = command(installed, [python, "-m", "lorevise", "--version"], env, capture=True)
     if version.strip() != f"Lorevise {distribution.version}":
         raise ValueError("module and wheel versions differ")
-    command(
-        installed,
-        [
-            python,
-            "-m",
-            "lorevise",
-            "setup",
-            str(stage),
-            "--non-interactive",
-            "--preview",
-            "--ci",
-            "github",
-            "--ci",
-            "gitlab",
-        ],
-        env,
-        capture=True,
-    )
+    setup = [python, "-m", "lorevise", "setup", str(stage), "--non-interactive", "--preview"]
+    command(installed, [*setup, "--ci", "github", "--ci", "gitlab"], env, capture=True)
+    for mode in ("on-demand", "proactive"):
+        preview = command(installed, [*setup, "--mode", mode], env, capture=True)
+        template = stage / "src/lorevise/templates" / f"lorevise-{mode}" / "SKILL.md"
+        if template.read_text(encoding="utf-8").strip() not in preview:
+            raise ValueError(f"installed {mode} skill does not match reviewed source")
     config = stage / "examples/trails/lorevise.yml"
     command(
         installed,
