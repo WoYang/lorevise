@@ -39,7 +39,7 @@ def ci_templates(providers: list[str]) -> dict[str, str]:
 
 def target_roots(root: Path, targets: list[str]) -> dict[str, str]:
     roots: dict[str, str] = {}
-    for spec in targets or ["app=."]:
+    for spec in targets:
         key, _, value = spec.partition("=")
         key = identifier(key)
         if key.casefold() in {item.casefold() for item in roots}:
@@ -51,7 +51,7 @@ def target_roots(root: Path, targets: list[str]) -> dict[str, str]:
 
 
 def starter_config(
-    root: Path, name: str, notes: str, targets: list[str], adr: str | None
+    root: Path, name: str, notes: str, roots: dict[str, str], adr: str | None
 ) -> tuple[str, str]:
     workspace = Workspace(root)
     notes = relative(notes)
@@ -72,7 +72,7 @@ def starter_config(
         ):
             raise InputError("--adr-dir must be an existing directory separate from --notes")
         sources.append({"path": relative(adr), "format": "adr", "namespace": "ADR"})
-    roots = target_roots(root, targets)
+    roots = roots or {"app": "."}
     data = {"version": 1, "name": scalar(name, "name"), "sources": sources, "targets": roots}
     return yaml.safe_dump(data, allow_unicode=True, sort_keys=False), next(iter(roots))
 
@@ -81,7 +81,7 @@ def initialize(
     root: Path, name: str, notes: str, targets: list[str], adr: str | None, example: str | None
 ) -> None:
     root = root.resolve()
-    content, first = starter_config(root, name, notes, targets, adr)
+    content, first = starter_config(root, name, notes, target_roots(root, targets), adr)
     config = root / DEFAULT_CONFIG
     folder = under(root, notes)
     folder.mkdir(parents=True)
@@ -107,26 +107,34 @@ class _PlannedWorkspace(Workspace):
         return name == self.notes or super().directory(name)
 
 
-def plan_setup(
-    root: Path, name: str | None, notes: str | None, targets: list[str], adr: str | None
-) -> tuple[str, Catalog, dict[str, str]]:
+def setup_workspace(root: Path) -> Workspace:
     if not root.is_dir() or root.is_symlink():
         raise InputError("setup requires an existing project directory, not a symlink")
     root = root.resolve()
     if any(part.casefold() == ".git" for part in root.parts):
         raise InputError("setup requires a project directory outside Git metadata")
+    return Workspace(root)
+
+
+def plan_setup(
+    workspace: Workspace,
+    name: str | None,
+    notes: str | None,
+    targets: dict[str, str],
+    adr: str | None,
+) -> tuple[str, Catalog, dict[str, str]]:
+    root = workspace.root
     if adr is not None:
         adr = relative(adr.rstrip("/"))
     if notes is not None:
         notes = relative(notes.rstrip("/"))
-    workspace = Workspace(root)
     filename = DEFAULT_CONFIG
     if workspace.contains(filename):
         catalog = Catalog.load(root / filename)
         sources = list(source_specs(load_yaml(workspace.text(filename))))
         if (
             (name is not None and name != catalog.name)
-            or (targets and target_roots(root, targets) != catalog.targets)
+            or (targets and targets != catalog.targets)
             or any(
                 path is not None
                 and not any(item["format"] == kind and item["path"] == path for item in sources)

@@ -4,7 +4,7 @@
 
 **Review question:** did this change touch a declared implementation, remove an accepted obligation or leave a link broken? Start here for any project language. For actual test results, skip to the separate [single-target GitHub example](../examples/github-actions/ci.yml). Neither a successful starter job nor a green pipeline proves that a behavior passed.
 
-Use the [0.7.16 CLI](releases/v0.7.16.md) from a trusted project root. The pinned 0.7.14 wheel can **run the checks**, but cannot **generate the drafts**. See [setup](reference.md) for existing ADRs, targets and the local board. Keep the same setup options on reruns.
+Use the [0.7.17 CLI](releases/v0.7.17.md) from a trusted project root. The pinned 0.7.14 wheel can **run the checks**, but cannot **generate the drafts**. See [setup](reference.md) for existing ADRs, targets and the local board. Keep the same setup options on reruns.
 
 ```sh
 lorevise setup --ci github --ci gitlab --preview
@@ -12,9 +12,9 @@ lorevise setup --ci github
 lorevise setup --ci gitlab
 ```
 
-On first interactive setup you can also select no CI (the default), GitHub, GitLab or both. Explicit `--ci` skips prompts. The first command prints both complete YAML files without writes. The other commands perform normal setup and add local, Git-ignored drafts. Do not commit `.lorevise/`. Review the workspace, note paths and at least one real decision in a fresh checkout before enabling a job. No provider account, runner or network is needed to generate the drafts.
+In a terminal, `lorevise setup --guided` also offers no CI (the default), GitHub, GitLab or both, even in an existing project. Explicit `--ci` replaces `--guided` and skips prompts. The first command prints both complete YAML files without writes. The other commands perform normal setup and add local, Git-ignored drafts. Do not commit `.lorevise/`. Review the workspace, note paths and at least one real decision in a fresh checkout before enabling a job. No provider account, runner or network is needed to generate the drafts.
 
-**Evidence version boundary:** these starters pin the published 0.7.14 wheel. Manual bindings made with the 0.7.16 `lorevise/1` tag will be stale for that wheel, and conversely. If using 0.7.16 bindings, update the wheel filename check, URL and reviewed hash together before activation. Keep the same reviewed tool build for binding and validation. The starter jobs do not read captured case results. Do not change a digest or rebind a pass merely to clear a warning.
+**Evidence version boundary:** these starters pin the published 0.7.14 wheel. Manual bindings made with the `lorevise/1` tag in 0.7.16 and 0.7.17 will be stale for that wheel, and conversely. For newer bindings, update the wheel filename check, URL and reviewed hash together before activation. Keep the same reviewed tool build for binding and validation. The starter jobs do not read captured case results. Do not change a digest or rebind a pass merely to clear a warning.
 
 | Provider | Local draft → reviewed destination | Events after activation | Comparison |
 | --- | --- | --- | --- |

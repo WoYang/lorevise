@@ -41,7 +41,7 @@ For a new workspace in an interactive terminal, explain on-demand use first. Off
 Silent setup hides the scope of the change. Repeated prompts block scripts and distract returning maintainers. A switch for automatic agent context or CI activation would suggest a capability and trust decision that local setup does not provide.
 
 ## Consequences
-The extra interaction is limited to first use. A maintainer can decline and leave no files behind, or request a draft later with `setup --ci`. Neither choice enables a workflow or changes how decisions become effective.
+Automatic prompts are limited to first use. A maintainer can decline and leave no files behind, or request a draft later with `setup --ci`. Neither choice enables a workflow or changes how decisions become effective. [LV-13](27-replayable-setup.md) adds explicit replay and a handoff for callers without a terminal.
 
 ## Revisit when
 Observed onboarding failures show unclear consent, accidental writes or prompts in scripts. Evaluate any proposal for ongoing automation independently of the setup experience.

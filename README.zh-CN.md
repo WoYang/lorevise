@@ -4,7 +4,7 @@
 
 **Lorevise 是一个面向软件团队的工程决策管理与验证工具，用于保存设计意图、追踪决策演进，并关联实际实现与验证证据。即使模型越来越强，Lorevise 仍然应该具有独立价值。**
 
-0.7.16 · Alpha · [发布说明与安装](docs/releases/v0.7.16.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
+0.7.17 · Alpha · [发布说明与安装](docs/releases/v0.7.17.md) · [长期产品原则](docs/product-principles.zh-CN.md) · [产品定位](docs/decisions/18-positioning.md) · [版本路线与准入条件](ROADMAP.md) · [接入与退出指南](docs/quickstart.zh-CN.md)
 
 [English](README.md) · [架构与评审实战](docs/architecture.zh-CN.md) · [项目框架图](docs/diagrams/architecture.zh-CN.svg) · [Agent 工作流程图](docs/diagrams/agent-workflow.zh-CN.svg) · [格式与命令](docs/reference.md) · [试点评估](evaluation/README.md) · [贡献指南](CONTRIBUTING.md)
 
@@ -110,19 +110,21 @@ lorevise board -c examples/trails/lorevise.yml --rules rules.yml --since HEAD --
 | 影响分析 | 哪些依赖决策和替代提案需要一起复核？ |
 | 决策健康度 | 谁需要跟进提案、源码变更、证据缺口或规则异常？下一步查什么？ |
 
-## 接入一个新项目
+## 接入新项目或已有项目
 
-**真实项目。** [安装 Lorevise 0.7.16](docs/releases/v0.7.16.md) 后，在可信项目的根目录运行：
+**真实项目。** [安装 Lorevise 0.7.17](docs/releases/v0.7.17.md) 后，在终端进入可信项目根目录，运行：
 
 ```sh
-lorevise setup --lang zh-CN
+lorevise setup --guided --lang zh-CN
 ```
 
-**首次在终端运行时**，向导先解释为什么坚持显式启用：代码反映当前实现，历史决策可能过期。你可以选择继续按需使用或取消，再选择是否生成 CI 草稿（默认不生成），最后核对配置和文件清单。最后一步直接回车即取消。不会安装 Git 钩子、修改 Agent 指令或启用流水线。
+**已有 `lorevise.yml` 也能重新选择。** 代码反映当前实现，历史决策可能过期。选择仅本地看板、看板加按需审查指引或取消，再独立选择是否准备 CI 草稿（默认不生成）。诊断错误会阻止写入。最后核对新增文件，直接回车即取消。不会重写配置、保存个人授权、自动审查、安装钩子或修改 Agent 指令。
 
-只看计划用 `--preview`，脚本调用用 `--non-interactive`。指定 `--json`、`--ci`、重定向输入或输出、项目已有 `lorevise.yml` 时也不询问；**跳过询问不等于预览**。已有 ADR 时，先检查再用 `--adr-dir docs/adr` 选定目录。团队通过 Git 共享配置和决策目录，不共享本地看板 `.lorevise/board.html`。详见[接入与退出](docs/quickstart.zh-CN.md)。
+**委托 Agent 接入？** 请先让它运行 `lorevise setup --lang zh-CN --preview --json`，按 [Agent 接入规范](skills/lorevise-setup/SKILL.md) 读取 `onboarding`，在对话里询问用途和 CI 选择，确认具体文件清单后再写入。跳过向导不代表你已同意。CLI 无法强制外部 Agent 提问。
 
-**可选 CI。** 在同一命令后加 `--ci github` 或 `--ci gitlab`。配合 `--preview` 可看完整 YAML；去掉预览后，草稿保存在 `.lorevise/ci/`，不写入正式流水线。[人工评审启用](docs/quickstart.zh-CN.md)后，同仓 PR/MR 会检查决策链接与变更范围，默认不阻断合并，不运行项目测试、不上传决策记录。需要测试证据时另看 [JUnit 进阶示例](examples/github-actions/ci.yml)。
+**脚本调用时去掉 `--guided`。** 普通 `setup` 只在首次交互式接入时自动询问。`--non-interactive`、`--json`、`--ci`、输入或输出重定向、已有配置都跳过询问，仅 `--preview` 保证只读。已有 ADR 时，先检查再用 `--adr-dir docs/adr` 选择目录。团队共享配置和记录，不共享本地看板。详见[接入与退出](docs/quickstart.zh-CN.md)。
+
+**可选 CI。** 在向导中选择，或将 `--guided` 替换为 `--ci github` 或 `--ci gitlab`。配合 `--preview` 可看完整 YAML；去掉预览后，草稿保存在 `.lorevise/ci/`，不写入正式流水线。[人工评审启用](docs/quickstart.zh-CN.md)后，同仓 PR/MR 会检查决策链接与变更范围，默认不阻断合并，不运行项目测试、不上传决策记录。需要测试证据时另看 [JUnit 进阶示例](examples/github-actions/ci.yml)。
 
 **含示例提案的练习：**
 

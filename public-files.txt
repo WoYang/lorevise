@@ -45,6 +45,7 @@ docs/decisions/23-review-timing.md
 docs/decisions/24-project-setup.md
 docs/decisions/25-ci-templates.md
 docs/decisions/26-guided-setup.md
+docs/decisions/27-replayable-setup.md
 docs/diagrams/agent-workflow.svg
 docs/diagrams/agent-workflow.zh-CN.svg
 docs/diagrams/architecture.svg
@@ -58,6 +59,7 @@ docs/reference.md
 docs/releases/v0.7.14.md
 docs/releases/v0.7.15.md
 docs/releases/v0.7.16.md
+docs/releases/v0.7.17.md
 docs/releasing.md
 docs/verification.md
 evaluation/README.md
@@ -89,6 +91,7 @@ public-files.txt
 pyproject.toml
 rules.yml
 skills/lorevise-review/SKILL.md
+skills/lorevise-setup/SKILL.md
 src/lorevise/__init__.py
 src/lorevise/__main__.py
 src/lorevise/adoption.py

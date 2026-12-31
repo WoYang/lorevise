@@ -27,7 +27,7 @@ flowchart LR
 | 入口与源码 | 输入 → 输出 | 关键边界 |
 | --- | --- | --- |
 | [cli.py](../src/lorevise/cli.py) · `run` | 参数和 `-c` → `Catalog.load` | `init` 单独创建配置与提案。查询不读取上次生成的索引。 |
-| [接入计划](../src/lorevise/adoption.py) 与[终端向导](../src/lorevise/onboarding.py) | 在内存中生成配置并诊断。首次交互时先预检文件清单，确认后才写入。 | 不保存授权状态，不自动触发评审或启用 CI。 |
+| [接入计划](../src/lorevise/adoption.py) 与[终端向导](../src/lorevise/onboarding.py) | 首次交互或显式重开时先询问，再诊断、预检和确认文件清单。向[外部调用方](../skills/lorevise-setup/SKILL.md)说明为何跳过。 | 不保存授权状态，不自动触发评审或启用 CI。 |
 | [parse.py](../src/lorevise/parse.py) 与 [adr.py](../src/lorevise/adr.py) | 原生 Markdown 或原始 ADR 与可选元数据 → `Decision` | 共用分级和链接校验。仅原文提供状态与决策正文，不从文字说明猜测批准、路径或测试结果。 |
 | [catalog.py](../src/lorevise/catalog.py) · `resolve_graph` | `depends_on`、`supersedes` → 处理顺序和后继 | 关系成环会阻止加载；引用了不存在的编号则保留记录并报告错误。 |
 | [catalog.py](../src/lorevise/catalog.py) · `observe` | 每个目标引用的源码、测试和报告 → `Observation` | 只核查声明的文件，不分析函数语义、不执行测试。 |

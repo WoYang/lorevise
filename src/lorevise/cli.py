@@ -21,6 +21,8 @@ from .adoption import (
     initialize,
     plan_setup,
     render_diagnosis,
+    setup_workspace,
+    target_roots,
 )
 from .adr import inspect_adrs, render_inspection
 from .agent import handoff, render_handoff
@@ -30,11 +32,11 @@ from .changes import analyze, render_changes
 from .evidence import GENERATOR, prepare_bundle
 from .lifecycle import ACTIONS, transition
 from .model import InputError, Record
-from .onboarding import SetupCancelled, choose_drafts, confirm_setup, render_setup
+from .onboarding import SetupCancelled, choose_setup, confirm_setup, onboarding_status, render_setup
 from .parse import under
 from .proposal import draft
 from .review import behavior_lines, render_row, review_row
-from .workspace import DEFAULT_CONFIG
+from .workspace import DEFAULT_CONFIG, Workspace
 
 EXAMPLE = """---
 id: D-001
@@ -170,6 +172,11 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--empty", action="store_true", help="omit the example proposal")
     setup.add_argument(
         "--lang", choices=("en", "zh-CN"), default="en", help="setup and board language"
+    )
+    setup.add_argument(
+        "--guided",
+        action="store_true",
+        help="ask in a terminal even with an existing config; incompatible with automation flags",
     )
     setup.add_argument(
         "--non-interactive",
@@ -390,29 +397,52 @@ def describe(record: Record) -> str:
     return "\n".join(lines)
 
 
-def setup_project(args: argparse.Namespace) -> int:
-    filename, catalog, planned = plan_setup(
-        args.directory, args.name, args.notes, args.target, args.adr_dir
-    )
-    root = args.directory.resolve()
+def skipped_prompts(args: argparse.Namespace, configured: bool) -> list[str]:
+    terminal = sys.stdin is not None and sys.stdin.isatty() and sys.stdout.isatty()
+    flags = []
+    if args.non_interactive:
+        flags.append("non-interactive")
+    if args.preview:
+        flags.append("preview")
+    elif args.json:
+        flags.append("json")
+    if args.ci:
+        flags.append("ci")
+    if args.guided:
+        if flags:
+            raise InputError(f"--guided cannot be combined with --{flags[0]}")
+        if not terminal:
+            raise InputError(
+                "--guided 需要交互式终端。请用 setup --preview --json 预览后向用户询问。"
+                if args.lang == "zh-CN"
+                else "--guided requires a terminal. Use setup --preview --json and ask the user."
+            )
+        return []
+    if not terminal and not flags:
+        flags.append("non-tty")
+    if configured:
+        flags.insert(0, "existing-config")
+    return flags
+
+
+def setup_project(
+    args: argparse.Namespace, workspace: Workspace, configured: bool, skipped: list[str]
+) -> int:
+    root = workspace.root
+    targets = target_roots(root, args.target)
+    review_tips, providers = (False, args.ci) if skipped else choose_setup(args.lang)
+    filename, catalog, planned = plan_setup(workspace, args.name, args.notes, targets, args.adr_dir)
+    if configured != (filename not in planned):
+        raise InputError("configuration changed during setup; review it and retry")
     diagnosis = diagnose(catalog, root, None)
     blocked = any(item["severity"] == "error" for item in diagnosis["findings"])
     output = ".lorevise/board.html"
     pending = []
     drafts = {}
-    providers = args.ci
     if not blocked:
-        guided = (
-            filename in planned
-            and not (args.non_interactive or args.preview or args.json or providers)
-            and sys.stdin is not None
-            and sys.stdin.isatty()
-            and sys.stdout.isatty()
-        )
         confirm = None
-        if guided:
-            providers = choose_drafts(args.lang)
-            confirm = partial(confirm_setup, args.lang, root, planned[filename])
+        if not skipped:
+            confirm = partial(confirm_setup, args.lang, root, planned.get(filename))
         planned[".lorevise/.gitignore"] = "/board.html\n/.gitignore\n"
         planned[output] = board(catalog, args.lang, root=root, filename=filename)
         if providers:
@@ -432,16 +462,26 @@ def setup_project(args: argparse.Namespace) -> int:
         "create": pending,
         "written": [] if args.preview else pending,
         "diagnosis": diagnosis,
+        "onboarding": onboarding_status(configured, skipped, blocked=blocked),
         **({"ci": drafts} if providers else {}),
     }
-    emit(args, result, render_setup(args.lang, result))
+    emit(args, result, render_setup(args.lang, result, review_tips=review_tips))
     return int(blocked)
 
 
 def run(args: argparse.Namespace) -> int:
     if args.command == "setup":
+        workspace = setup_workspace(args.directory)
+        configured = workspace.contains(DEFAULT_CONFIG)
+        skipped = skipped_prompts(args, configured)
         try:
-            return setup_project(args)
+            return setup_project(args, workspace, configured, skipped)
+        except (OSError, InputError, UnicodeError) as exc:
+            if not (args.json and args.preview):
+                raise
+            onboarding = onboarding_status(configured, skipped, blocked=True)
+            print(json.dumps({"error": str(exc), "onboarding": onboarding}), file=sys.stderr)
+            return 2
         except SetupCancelled as exc:
             print(
                 "\n已取消，未写入任何文件。"

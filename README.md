@@ -4,7 +4,7 @@
 
 **Lorevise helps software teams manage and verify engineering decisions. It preserves design intent, tracks how decisions evolve, and links them to implementations and verification evidence. As AI models improve, Lorevise should remain useful in its own right.**
 
-0.7.16 · Alpha · [Release notes and installation](docs/releases/v0.7.16.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Command reference](docs/reference.md)
+0.7.17 · Alpha · [Release notes and installation](docs/releases/v0.7.17.md) · [Product principles](docs/product-principles.md) · [Product direction](docs/decisions/18-positioning.md) · [Roadmap](ROADMAP.md) · [Command reference](docs/reference.md)
 
 [简体中文](README.zh-CN.md) · [Review guide](docs/architecture.md) · [Project architecture](docs/diagrams/architecture.svg) · [Agent workflow](docs/diagrams/agent-workflow.svg) · [Reference](docs/reference.md) · [Evaluation](evaluation/README.md) · [Contributing](CONTRIBUTING.md)
 
@@ -112,17 +112,19 @@ In **Architecture constraints → Rules**, open `TRAIL-02`. Each rule shows the 
 
 ## Start small
 
-**Existing project.** [Install Lorevise 0.7.16](docs/releases/v0.7.16.md), then run this from a trusted project root:
+**Existing project.** [Install Lorevise 0.7.17](docs/releases/v0.7.17.md), then run this in a terminal at a trusted project root:
 
 ```sh
-lorevise setup
+lorevise setup --guided
 ```
 
-**First run in a terminal:** the guide explains why review is on demand. Code shows the current implementation; historical intent may be outdated. Continue or cancel, choose optional CI drafts (default: none), then review the configuration and files. Pressing Enter at the final prompt cancels. No hooks, agent instructions or active jobs are installed.
+**New or shared checkout:** choose a local board, the same board with on-demand review tips, or cancel. Code shows current behavior; historical intent may be outdated. Select CI drafts separately (default: none). Errors block writes. Check the new files and confirm; pressing Enter at the final prompt cancels. Replaying does not rewrite `lorevise.yml`, remember consent, run a review, install hooks or change agent instructions.
 
-Use `--preview` for a read-only plan and `--non-interactive` for scripts. `--json`, explicit `--ci`, redirected input or output and an existing `lorevise.yml` also skip prompts; only `--preview` suppresses writes. Select `--adr-dir docs/adr` only after reviewing the archive. Share the configuration and notes in Git, not `.lorevise/board.html`. See [setup and evidence version boundaries](docs/reference.md).
+**Using an agent?** Start with `lorevise setup --preview --json`. The [setup procedure](skills/lorevise-setup/SKILL.md) explains how to read `onboarding`, ask both questions in conversation and confirm the exact plan. A skipped prompt is not approval. The CLI cannot enforce how an external agent behaves.
 
-**Optional CI.** Add `--ci github` or `--ci gitlab` to the same command. `--preview` prints the complete YAML. Without it, review the drafts under `.lorevise/ci/`; neither pipeline is edited. After [manual activation](docs/continuous-verification.md), the advisory jobs check links and changes in same-project PRs/MRs. They do not run your tests or upload notes. Use the separate [JUnit example](examples/github-actions/ci.yml) for test evidence.
+**Scripts:** omit `--guided`. Plain `setup` prompts only on first use in a terminal. `--non-interactive`, `--json`, explicit `--ci`, redirected input or output and an existing `lorevise.yml` skip prompts; only `--preview` suppresses writes. Select `--adr-dir docs/adr` only after reviewing the archive. Share the configuration and notes in Git, not `.lorevise/board.html`. See [setup and evidence version boundaries](docs/reference.md).
+
+**Optional CI.** Select a draft in the guide or replace `--guided` with `--ci github` or `--ci gitlab`. `--preview` prints the complete YAML. Without it, review the drafts under `.lorevise/ci/`; neither pipeline is edited. After [manual activation](docs/continuous-verification.md), the advisory jobs check links and changes in same-project PRs/MRs. They do not run your tests or upload notes. Use the separate [JUnit example](examples/github-actions/ci.yml) for test evidence.
 
 **Tutorial with an example proposal:**
 

@@ -29,7 +29,7 @@ flowchart LR
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | [CLI](../src/lorevise/cli.py) | `run` dispatches commands. `init` creates a starter workspace. `write_artifact` writes snapshots. | Agents, hosted services or automatic updates |
-| [Setup](../src/lorevise/adoption.py) and [terminal guide](../src/lorevise/onboarding.py) | Plan and diagnose a workspace in memory. In first-run terminal mode, confirm the preflighted file list before creating it. | Persistent consent, automatic review or enabling CI |
+| [Setup](../src/lorevise/adoption.py) and [terminal guide](../src/lorevise/onboarding.py) | Ask on first use or explicit replay, diagnose, then confirm a preflighted list. Expose skipped choices to [external callers](../skills/lorevise-setup/SKILL.md). | Persistent consent, automatic review or enabling CI |
 | [Parser](../src/lorevise/parse.py) and [ADR adapter](../src/lorevise/adr.py) | Split Markdown, match explicit vocabulary and combine one ADR with optional metadata. Share level and link validation with native records. | Code interpretation, inferred approval, dependencies or execution |
 | [Catalog](../src/lorevise/catalog.py) | `resolve_graph` orders references; `observe` inspects each target. `Catalog.load` assembles the records. | Persistence or repository-specific policy |
 | [Model](../src/lorevise/model.py) | `Record` separates intent, effective status, successors, observations and findings. `current` filters search. | File I/O, rendering or correctness scores |

@@ -195,22 +195,36 @@ Use unique invariant IDs per decision and nonempty exact case lists on located t
 
 ### One-step project setup
 
-`setup [DIRECTORY] [--non-interactive] [--preview] [--json] [--ci github|gitlab ...] [--lang en|zh-CN] [--name NAME] [--notes DIR] [--adr-dir DIR] [--target NAME=DIR ...]` is available from [0.7.16](releases/v0.7.16.md). Use a trusted **existing** directory (default: current directory). Alternatively, use `uvx --no-config --isolated --no-cache --from /path/to/lorevise lorevise setup` with a trusted local checkout. The launcher may fetch dependencies; `setup` itself needs neither Git nor network access.
+`setup [DIRECTORY] [--guided | --non-interactive] [--preview] [--json] [--ci github|gitlab ...] [--lang en|zh-CN] [--name NAME] [--notes DIR] [--adr-dir DIR] [--target NAME=DIR ...]` uses a trusted **existing** directory (default: current directory). [0.7.17](releases/v0.7.17.md) adds `--guided` and the `onboarding` object to [0.7.16](releases/v0.7.16.md) setup. Alternatively, use `uvx --no-config --isolated --no-cache --from /path/to/lorevise lorevise setup` with a trusted local checkout. The launcher may fetch dependencies; `setup` itself needs neither Git nor network access.
 
 ```sh
 lorevise setup
+lorevise setup --guided
 lorevise setup --preview --json
 lorevise setup --non-interactive --target guide=guide --target kiosk=kiosk
 lorevise setup --ci github --ci gitlab --preview
 ```
 
-**First run in a terminal.** With no `lorevise.yml` and both input and output attached to a terminal, the guide uses English by default or Simplified Chinese with `--lang zh-CN`. The flag also sets the board language.
+**Terminal guide.** Plain `setup` asks automatically on first use when `lorevise.yml` is absent and both streams are terminals. Use `--guided` to ask again, even with an existing configuration. It requires terminal input and output and rejects `--preview`, `--json`, `--non-interactive` and `--ci` (exit `2`, no writes). English is the default; `--lang zh-CN` sets both guide and board language. Preserve the existing language, targets and source options on reruns.
 
-1. Read why review is on demand: decisions explain past intent, not necessarily today's implementation. Inspect code and tests independently. Continue with Enter or cancel with `n`. Continuing does not install an agent integration or store consent for future actions.
+1. After directory and target checks, choose `1` (local board, default), `2` (same board plus instructions for reviewing a Git diff) or `0` (cancel). The first prompt still accepts yes/no. Neither choice runs a review, creates an agent integration or stores a preference. Inspect code and tests before consulting potentially stale intent.
 2. Choose `1` (default: no CI), `2` (GitHub), `3` (GitLab), `4` (both drafts) or `0` (cancel all setup). These are local drafts, not permission to activate a pipeline.
-3. Check the project root, configuration and exact list of new files. Confirm with `y` or `yes`. Enter at this final prompt cancels. Invalid answers repeat the question. A refusal exits `1`; EOF or Ctrl+C at a prompt exits `130`. Neither writes project files.
+3. Lorevise reads and diagnoses the decisions. Errors stop before file creation and final confirmation. Check the project root, new configuration or reuse notice, and preflighted list of new files. If nothing is pending, there is no write prompt. Otherwise confirm with `y` or `yes`. Enter at this final prompt cancels. Invalid answers repeat the question. A refusal exits `1`; EOF or Ctrl+C at a prompt exits `130`. Neither writes project files.
 
-**No prompts** with `--non-interactive`, `--json`, `--preview`, explicit `--ci`, a non-terminal input or output stream, or an existing configuration. Only `--preview` makes these runs read-only. No CI drafts are generated unless selected. To add a draft later, repeat the same setup options with `--ci github` or `--ci gitlab`; keep the original board language.
+**Without `--guided`**, `--non-interactive`, `--json`, `--preview`, explicit `--ci`, a non-terminal stream or an existing configuration skip questions. Only `--preview` makes these runs read-only. No CI drafts are generated unless selected. To add a draft later, repeat the same project options with `--ci github` or `--ci gitlab`. Skipping drafts leaves existing files in place.
+
+**Agent handoff.** Start with `setup --preview --json`, not `setup --json`. The [setup procedure](../skills/lorevise-setup/SKILL.md) asks about use and drafts in conversation, previews the selected options and confirms the exact plan. This is a caller responsibility, not an authorization token or an automatic integration. The additive schema-1 `onboarding` object describes **this invocation**:
+
+| Field | Interpretation |
+| --- | --- |
+| `mode` | `non-interactive` for JSON. A terminal guide uses `guided` internally and never mixes prompts with JSON. |
+| `project_configured` | `lorevise.yml` was present at entry. This does not establish validity or personal consent. |
+| `skipped_reasons` | `existing-config` plus applicable `non-interactive`, `preview`, `json` or `ci` flags. Preview takes precedence over JSON. `non-tty` explains redirection when no explicit flags suppress prompts. |
+| `available_choices` | Optional `on-demand-review` instructions, `github-ci-draft` and `gitlab-ci-draft`. Also offer local board only, no CI and cancellation. No choice grants future access. |
+| `requires_user_confirmation` | True when the CLI did not ask. A caller acting for someone must obtain their choices and approval before applying. Not a technical lock: unattended scripts can still write. Check `written` separately. |
+| `blocked` | True for diagnostic errors or a failed plan. Do not apply. A successful preview is not approval. |
+
+Check the exit status first. Diagnostic blockers return `1` with `board: null`, `create: []` and `written: []`. For invalid inputs or conflicts during planning, `--preview --json` returns `2` and reports `error` with blocked `onboarding` on stderr. Invalid command lines or roots may fail before a handoff exists. Missing state never implies permission. Fix errors with the owner, then preview again.
 
 - For a new workspace the defaults are `Decision workspace`, `app=.` and `docs/decisions`. Share `lorevise.yml` and the native notes directory, including its `.gitkeep` marker, so a new checkout can read the empty source. There is no tutorial record. `empty` is a warning, not a verification result; add a genuine proposal before using strict checks.
 - Without explicit sources, a candidate `docs/decisions`, `docs/adr`, `docs/adrs`, `doc/adr`, `adr` or `adrs` stops setup. These are path checks, not exhaustive discovery. Inspect the archive, then opt in via `--adr-dir DIR` (read in place; new notes default to `docs/lorevise`) or select a separate new `--notes DIR`. Use manual configuration for custom aliases and metadata. Never infer approval from the path.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.17 · Replayable setup and agent handoff (Alpha)
+
+[Release notes and installation · 发布说明与安装](docs/releases/v0.7.17.md)
+
+- Reopen local choices with `setup --guided` without deleting shared configuration. Choose a board, optional review instructions or cancellation, then select CI drafts. No automatic review or persistent consent.
+- Ask before reading the decision catalog. Diagnostic errors still prevent a write prompt, board generation and CI drafts. Explicit guidance rejects incompatible automation flags and redirected streams rather than silently applying a plan.
+- Add `onboarding` to setup JSON and document the [agent setup procedure](skills/lorevise-setup/SKILL.md). Scripts keep their existing behavior: use `--preview` for read-only inspection. See [LV-13](docs/decisions/27-replayable-setup.md).
+
 ## 0.7.16 · Guided project setup (Alpha)
 
 [Release notes and upgrade guidance · 发布说明与升级指南](docs/releases/v0.7.16.md)

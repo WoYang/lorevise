@@ -1,9 +1,10 @@
-"""First-run terminal choices. No choice grants ongoing access or changes a pipeline."""
+"""Replayable terminal choices. No choice grants ongoing access or changes a pipeline."""
 
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from .adoption import render_diagnosis
+from .adoption import CI_DESTINATIONS, render_diagnosis
 from .workspace import DEFAULT_CONFIG
 
 
@@ -19,17 +20,17 @@ def _answer(prompt: str) -> str:
         raise SetupCancelled(130) from exc
 
 
-def _require_yes(prompt: str, chinese: bool, *, default: bool) -> None:
+def _choice(chinese: bool, options: Collection[str]) -> str:
     while True:
-        answer = _answer(prompt + (" [Y/n] " if default else " [y/N] "))
-        if answer in ("y", "yes", "是") or (not answer and default):
-            return
-        if answer in ("n", "no", "否", ""):
+        answer = _answer("请选择 [1] " if chinese else "Choose [1] ") or "1"
+        if answer in ("0", "n", "no", "否"):
             raise SetupCancelled
-        print("请输入 y 或 n。" if chinese else "Enter y or n.")
+        if answer in options:
+            return answer
+        print("请选择菜单中的选项。" if chinese else "Choose a listed option.")
 
 
-def choose_drafts(lang: str) -> list[str]:
+def choose_setup(lang: str) -> tuple[bool, list[str]]:
     chinese = lang == "zh-CN"
     if chinese:
         print(
@@ -38,9 +39,7 @@ def choose_drafts(lang: str) -> list[str]:
             "为避免开发者和 Agent 先入为主，建议先看实现和测试，再按需核对决策。\n"
             "不会安装 Git 钩子、修改 Agent 指令或在编辑前自动注入决策。"
         )
-        _require_yes("是否继续初始化，按需使用 Lorevise？", chinese, default=True)
-        print("是否准备 CI 接入草稿？仅生成本地文件，不会启用流水线。")
-        print("  1 暂不接入   2 GitHub   3 GitLab   4 两者都生成   0 取消初始化")
+        print("  1 仅本地看板 (默认)   2 本地看板并显示按需审查指引   0 暂不接入")
     else:
         print(
             "Lorevise · Why opt in?\n"
@@ -48,24 +47,28 @@ def choose_drafts(lang: str) -> list[str]:
             "To avoid biasing developers and agents, inspect code and tests before consulting notes.\n"
             "Setup installs no Git hooks, edits no agent instructions and injects no context."
         )
-        _require_yes("Continue with on-demand use of Lorevise?", chinese, default=True)
+        print("  1 Local board (default)   2 Board and on-demand review tips   0 Cancel")
+    usage = _choice(chinese, ("1", "2", "y", "yes", "是"))
+    if chinese:
+        print("是否准备 CI 接入草稿？仅生成本地文件，不会启用流水线。")
+        print("  1 暂不接入   2 GitHub   3 GitLab   4 两者都生成   0 取消初始化")
+    else:
         print("Prepare local CI drafts? No pipeline will be enabled.")
         print("  1 Skip CI   2 GitHub   3 GitLab   4 Both   0 Cancel setup")
     options = {"1": [], "2": ["github"], "3": ["gitlab"], "4": ["github", "gitlab"]}
-    while True:
-        answer = _answer("请选择 [1] " if chinese else "Choose [1] ") or "1"
-        if answer == "0":
-            raise SetupCancelled
-        if answer in options:
-            return options[answer]
-        print("请输入 0 到 4。" if chinese else "Enter a number from 0 to 4.")
+    return usage == "2", options[_choice(chinese, options)]
 
 
-def confirm_setup(lang: str, root: Path, config: str, pending: list[str]) -> None:
+def confirm_setup(lang: str, root: Path, config: str | None, pending: list[str]) -> None:
     chinese = lang == "zh-CN"
     print(f"\n{'项目目录' if chinese else 'Project'}: {str(root)!r}")
     print(f"{'配置' if chinese else 'Configuration'} · {DEFAULT_CONFIG}")
-    print(config.rstrip())
+    if config is None:
+        print("复用已有配置，不会修改。" if chinese else "Reuse existing config unchanged.")
+    else:
+        print(config.rstrip())
+    if not pending:
+        return
     print("将创建以下文件：" if chinese else "Files to create:")
     for path in pending:
         print(f"  {path}")
@@ -74,10 +77,30 @@ def confirm_setup(lang: str, root: Path, config: str, pending: list[str]) -> Non
         if chinese
         else "Keep the board private: it contains decision text. No overwrites, commits or CI changes."
     )
-    _require_yes("确认写入？" if chinese else "Write these files?", chinese, default=False)
+    while True:
+        answer = _answer("确认写入？ [y/N] " if chinese else "Write these files? [y/N] ")
+        if answer in ("y", "yes", "是"):
+            return
+        if answer in ("n", "no", "否", ""):
+            raise SetupCancelled
+        print("请输入 y 或 n。" if chinese else "Enter y or n.")
 
 
-def render_setup(lang: str, result: dict[str, Any]) -> str:
+def onboarding_status(configured: bool, skipped: list[str], *, blocked: bool) -> dict[str, Any]:
+    return {
+        "mode": "non-interactive" if skipped else "guided",
+        "project_configured": configured,
+        "skipped_reasons": skipped,
+        "available_choices": [
+            "on-demand-review",
+            *(f"{name}-ci-draft" for name in CI_DESTINATIONS),
+        ],
+        "requires_user_confirmation": bool(skipped),
+        "blocked": blocked,
+    }
+
+
+def render_setup(lang: str, result: dict[str, Any], *, review_tips: bool = False) -> str:
     chinese = lang == "zh-CN"
     diagnosis = result["diagnosis"]
     preview = result["preview"]
@@ -98,11 +121,28 @@ def render_setup(lang: str, result: dict[str, Any]) -> str:
                 )
     else:
         lines = [render_diagnosis(diagnosis)]
+    skipped = result["onboarding"]["skipped_reasons"]
+    if skipped:
+        labels = {
+            "existing-config": "已有配置" if chinese else "existing configuration",
+            "non-tty": "非交互终端" if chinese else "redirected input or output",
+        }
+        reasons = ", ".join(labels.get(reason, f"--{reason}") for reason in skipped)
+        command = f"lorevise setup --guided --lang {lang}"
+        lines.insert(
+            0,
+            f"已跳过向导：{reasons}。如需重新选择，在项目根目录保留项目参数运行：{command}"
+            if chinese
+            else f"Guide skipped ({reasons}). Revisit from the project root in a terminal "
+            f"with the same project options: {command}",
+        )
+    if preview:
+        lines.insert(0, "仅预览，不写入文件。" if chinese else "Preview only. Nothing written.")
     if not board:
         lines.append(
-            "请先解决诊断错误，未写入任何文件。"
+            "请核对报错的决策及关联路径，修复后用原参数重试。未写入任何文件。"
             if chinese
-            else "Resolve the errors before setup. Nothing written."
+            else "Check the listed decisions and paths, fix the errors and retry. Nothing written."
         )
         return "\n".join(lines)
     if result["create"]:
@@ -128,6 +168,13 @@ def render_setup(lang: str, result: dict[str, Any]) -> str:
         if chinese
         else f"To refresh from the project root: {refresh}"
     )
+    if review_tips:
+        lines.append(
+            "按需审查：先独立检查代码和测试，再在 Git 工作区运行 lorevise review 核对变更。未自动执行。"
+            if chinese
+            else "On demand: inspect code and tests first, then run lorevise review in a Git "
+            "workspace to compare changes. No review was run."
+        )
     drafts = result.get("ci", {})
     if drafts:
         lines.append(
